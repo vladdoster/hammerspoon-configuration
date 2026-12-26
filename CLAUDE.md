@@ -59,9 +59,9 @@ with `name`/`version`/`author`/`license` metadata, `obj.logger`, documented conf
   has already been reformatted and an upstream re-pull will conflict on it.
 - LuaDoc `---` blocks are the source for the generated `docs.json`. After changing them or a Spoon's public API, run
   `make docs`; never hand-edit `docs.json`.
-- Three places encode the first-party Spoon list and must stay in sync: `KEEP_SPOONS` in the Makefile, the
-  `!Spoons/*.spoon` negations in `.gitignore`, and the `use` calls in `init.lua`. A Spoon missing from `KEEP_SPOONS` is
-  a Spoon `make clean` deletes.
+- Two places encode the first-party Spoon list and must stay in sync: the `!Spoons/*.spoon` negations in `.gitignore`
+  and the `use` calls in `init.lua`. The Makefile reads `KEEP_SPOONS` from `.gitignore`, so a Spoon missing there is a
+  Spoon `make clean` deletes.
 
 ### yabai (optional)
 
