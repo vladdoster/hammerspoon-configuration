@@ -22,7 +22,7 @@ See [what each Spoon loses without yabai](#yabai-for-moving-windows-between-spac
 | `FocusBorder`      | Red border around the focused window, hidden while that window is fullscreen                          |
 | `PictureInPicture` | Toggles the front Safari or Chrome tab's video into and out of Picture in Picture                     |
 | `PinnedWindows`    | Menubar item for pinning windows: kept on top, locked size and position                               |
-| `SummonWindow`     | Pulls a window from another Space onto the current one; without yabai, this fails since macOS 15      |
+| `SummonWindow`     | Pulls a window from another Space onto the current one; without yabai, this has failed since macOS 15 |
 | `VolumeControl`    | Steps the default output device's volume, with an on-screen readout                                   |
 | `Yabai`            | Keyboard menu for creating, deleting and switching Spaces, and for moving windows                     |
 
@@ -160,7 +160,7 @@ installed. Without it, each one loses something different:
 
 | Spoon              | Without yabai                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SummonWindow`     | Cannot move the window since macOS 15, but offers to take you to it                                                                        |
+| `SummonWindow`     | Has not been able to move the window since macOS 15, but offers to take you to it                                                          |
 | `DeminimizeWindow` | Cannot place the window on your current Space. It reappears where it was minimized                                                         |
 | `Yabai`            | Loses Reorder Space, Send Space to Display and, since macOS 15, Move Window to Space. The rest goes through Mission Control or `hs.window` |
 

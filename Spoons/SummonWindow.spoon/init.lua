@@ -12,8 +12,8 @@
 --- 2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since
 ---    macOS 15 (Hammerspoon issue #3698).
 ---
---- Without yabai, summoning therefore fails since macOS 15. After a failure, press the hotkey again
---- to go to the window instead.
+--- Without yabai, summoning has therefore failed since macOS 15. After a failure, press the hotkey
+--- again to go to the window instead.
 ---
 --- macOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.
 --- See `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.
@@ -105,7 +105,7 @@ obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 --- Variable
 --- Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.
 ---
---- yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.
+--- According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.
 ---
 --- yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.
 ---

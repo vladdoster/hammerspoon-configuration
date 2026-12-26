@@ -511,7 +511,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nAccording to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -520,7 +520,7 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
           "",
           "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
           "",
@@ -610,7 +610,7 @@
       }
     ],
     "desc": "Brings a window from another Mission Control Space to the one you are on.",
-    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS has no command that pulls a window towards you. This Spoon lists the windows on your other\nSpaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.\n\nIt tries two methods in turn, and checks where the window ended up after each one:\n\n1. yabai, when it is installed.\n2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since\n   macOS 15 (Hammerspoon issue #3698).\n\nWithout yabai, summoning therefore fails since macOS 15. After a failure, press the hotkey again\nto go to the window instead.\n\nmacOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.\nSee `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.\n\nFullscreen and tiled windows are not listed, because macOS does not let them leave their Space.\nWindows on another display are listed, but since macOS 15 only yabai can move them.",
+    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS has no command that pulls a window towards you. This Spoon lists the windows on your other\nSpaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.\n\nIt tries two methods in turn, and checks where the window ended up after each one:\n\n1. yabai, when it is installed.\n2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since\n   macOS 15 (Hammerspoon issue #3698).\n\nWithout yabai, summoning has therefore failed since macOS 15. After a failure, press the hotkey\nagain to go to the window instead.\n\nmacOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.\nSee `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.\n\nFullscreen and tiled windows are not listed, because macOS does not let them leave their Space.\nWindows on another display are listed, but since macOS 15 only yabai can move them.",
     "items": [
       {
         "def": "SummonWindow.chooserRows",
@@ -800,7 +800,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nAccording to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -809,7 +809,7 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
           "",
           "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
           "",
