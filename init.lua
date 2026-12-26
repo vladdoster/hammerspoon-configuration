@@ -3,6 +3,9 @@ require("hs.ipc")
 
 hs.window.animationDuration = 0.1
 
+-- macOS keeps an app with a Dock icon out of other apps' fullscreen Spaces, which would hide every overlay and chooser there
+hs.dockicon.hide()
+
 local console = require("ext.console")
 local keybind = require("ext.keybind")
 local hyper = keybind.hyper
