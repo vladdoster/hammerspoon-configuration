@@ -2,10 +2,10 @@
 local obj = {}
 obj.__index = obj
 
-obj.logger = hs.logger.new("SpoonInstall")
+obj.logger = hs.logger.new("SpoonInstall", "info")
 
 hs.loadSpoon("SpoonInstall")
-local hyper = { "cmd", "alt", "ctrl" }
+local hyper = require("ext.keybind").hyper
 
 obj.repos = {
   HeadphoneAutoPause = { start = true },
@@ -13,7 +13,7 @@ obj.repos = {
   MouseCircle = {
     config = { color = hs.drawing.color.x11.red },
     disable = false,
-    hotkeys = { show = { hyper, "m" } },
+    hotkeys = { show = { hyper, "o" } },
   },
   RoundedCorners = { start = true },
   SpeedMenu = {},

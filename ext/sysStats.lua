@@ -12,16 +12,16 @@ local newFullBarGuage = function(barWidth)
     string.rep("|", barWidth),
     {
       starts = 1,
-      ends = barWidth / 2,
+      ends = barWidth // 2,
       attributes = { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgGreen" } },
     },
     {
-      starts = barWidth / 2 + 1,
-      ends = 3 * barWidth / 4,
+      starts = barWidth // 2 + 1,
+      ends = 3 * barWidth // 4,
       attributes = { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgYellow" } },
     },
     {
-      starts = 3 * barWidth / 4 + 1,
+      starts = 3 * barWidth // 4 + 1,
       ends = barWidth,
       attributes = { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgRed" } },
     },
@@ -34,7 +34,7 @@ obj.updateDisplay = function(cpuUsage)
   local cpuGuage = newFullBarGuage()
   local cpuActive = math.floor(cpuUsage.overall.active + 0.5)
   if cpuActive < 100 then
-    cpuGuage = cpuGuage:setStyle({ color = obj.emptyBar }, math.ceil(obj.barWidth * cpuActive / 100), #cpuGuage)
+    cpuGuage = cpuGuage:setStyle({ color = obj.emptyBar }, obj.barWidth * cpuActive // 100 + 1, #cpuGuage)
   end
 
   cpuGuage = stext.new("CPU ", { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgBlack" } })
@@ -59,7 +59,7 @@ obj.updateDisplay = function(cpuUsage)
   local totalRam = totalFree + totalUsed
   local percentInUse = totalUsed / totalRam
 
-  ramGuage = ramGuage:setStyle({ color = obj.emptyBar }, math.ceil(obj.barWidth * percentInUse), #ramGuage)
+  ramGuage = ramGuage:setStyle({ color = obj.emptyBar }, math.floor(obj.barWidth * percentInUse) + 1, #ramGuage)
 
   ramGuage = stext.new("RAM ", { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgBlack" } })
     .. ramGuage
@@ -76,19 +76,20 @@ obj.updateDisplay = function(cpuUsage)
 
   local batteryGuage = newFullBarGuage()
 
-  local max_charge = battery.maxCapacity()
-  local cur_charge = battery.capacity()
+  local charge = battery.percentage()
+  -- nil on macOS 27, which moved the raw capacities
+  local capacity = battery.capacity()
 
-  percentInUse = max_charge and cur_charge and (cur_charge / max_charge) or 0
-  batteryGuage = batteryGuage:setStyle({ color = obj.emptyBar }, 1, math.ceil(obj.barWidth * (1 - percentInUse)))
+  batteryGuage =
+    batteryGuage:setStyle({ color = obj.emptyBar }, 1, math.ceil(obj.barWidth * (100 - (charge or 0)) / 100))
 
   batteryGuage = stext.new("Bat ", { font = obj.baseFont, color = { list = "ansiTerminalColors", name = "fgBlack" } })
     .. batteryGuage
 
-  if max_charge and cur_charge then
-    local avail = math.floor(100 * percentInUse)
+  if charge then
+    local avail = math.floor(charge)
     batteryGuage = batteryGuage
-      .. stext.new(string.format(" %3d%% charged, %d mAh", avail, cur_charge), {
+      .. stext.new(string.format(" %3d%% charged%s", avail, capacity and string.format(", %d mAh", capacity) or ""), {
         font = obj.baseFont,
         color = {
           list = "ansiTerminalColors",
