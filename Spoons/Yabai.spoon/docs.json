@@ -57,10 +57,11 @@
       {
         "def": "Yabai:listWindows(done) -> self",
         "desc": "Lists every window except Hammerspoon's own, with the Space it is on.",
-        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
+        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.\n * Without yabai, also leaves out windows that are on no Space, such as the menu bar.",
         "name": "listWindows",
         "notes": [
-          " * Leaves out minimized windows unless `Yabai.showMinimized` is set."
+          " * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
+          " * Without yabai, also leaves out windows that are on no Space, such as the menu bar."
         ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`",
@@ -1513,10 +1514,11 @@
       {
         "def": "Yabai:listWindows(done) -> self",
         "desc": "Lists every window except Hammerspoon's own, with the Space it is on.",
-        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
+        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.\n * Without yabai, also leaves out windows that are on no Space, such as the menu bar.",
         "name": "listWindows",
         "notes": [
-          " * Leaves out minimized windows unless `Yabai.showMinimized` is set."
+          " * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
+          " * Without yabai, also leaves out windows that are on no Space, such as the menu bar."
         ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`",

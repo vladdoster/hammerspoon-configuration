@@ -113,6 +113,75 @@ test("yabai: keys typed while a list loads are kept", function()
   equal(table.concat(ran, ", "), "move 3 to 103", "typing md3 during a slow read")
 end)
 
+test("yabai: the menu bar is not listed as a window", function()
+  -- macOS 27 reports each strip of the menu bar as a dialog on no Space
+  local spaces = { [1] = { 101 }, [2] = {}, [3] = {} }
+  local function window(id, minimized)
+    return {
+      id = function()
+        return id
+      end,
+      isMinimized = function()
+        return minimized
+      end,
+      pid = function()
+        return 50
+      end,
+      screen = function() end,
+      title = function()
+        return "w" .. id
+      end,
+    }
+  end
+  fake.install({
+    application = {
+      runningApplications = function()
+        return {}
+      end,
+    },
+    screen = {
+      allScreens = function()
+        return {}
+      end,
+    },
+    spaces = {
+      data_managedDisplaySpaces = function()
+        return {}
+      end,
+      windowSpaces = function(id)
+        return spaces[id]
+      end,
+    },
+    window = {
+      filter = {
+        new = function()
+          return {
+            getWindows = function()
+              return { window(1, false), window(2, false), window(3, true) }
+            end,
+          }
+        end,
+      },
+    },
+  })
+  local yabai = fake.load("Yabai")
+  function yabai.listSpaces(_, done)
+    done({ { id = 101, index = 1, number = 1 } })
+  end
+  local function titles()
+    local out = {}
+    yabai:listWindows(function(list)
+      for i, entry in ipairs(list) do
+        out[i] = entry.title
+      end
+    end)
+    return table.concat(out, ", ")
+  end
+  equal(titles(), "w1", "windows")
+  yabai.showMinimized = true
+  equal(titles(), "w1, w3", "windows with the minimized one")
+end)
+
 test("yabai: desktops have the same number with and without yabai", function()
   local spaces = { LEFT = { 10, 11 }, RIGHT = { 30, 31 } }
   fake.install({
