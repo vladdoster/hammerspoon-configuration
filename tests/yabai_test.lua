@@ -113,6 +113,15 @@ test("yabai: keys typed while a list loads are kept", function()
   equal(table.concat(ran, ", "), "move 3 to 103", "typing md3 during a slow read")
 end)
 
+test("yabai: going back forgets the row picked there", function()
+  local press, release, ran = openPanel()
+  for _, key in ipairs({ "m", "a", "delete", "s", "3" }) do
+    press(key)
+    if key ~= "delete" then release(key) end
+  end
+  equal(table.concat(ran, ", "), "move 2 to 103", "typing ma, Delete, s3")
+end)
+
 test("yabai: a success that changed nothing is followed by another way", function()
   local alerts, space, focused, runs = {}, 101, 1, 0
   local function window(id)

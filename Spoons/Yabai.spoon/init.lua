@@ -191,8 +191,7 @@ obj.scriptingAdditionProblem = nil -- nil not known to fail, string why yabai ca
 obj.sipTask = nil
 obj.skipYabaiFocus = false -- true after a silent failure of yabai focus
 obj.yabaiTasks = {}
-obj.byId = {} -- last listed Space model, keyed on the stable Space id
-obj.flow = nil -- nil at the verb list, otherwise { verb = <VERBS entry>, step, picks = {}, trail = {} }
+obj.flow = nil -- nil at the verb list, otherwise { verb = <VERBS entry>, step, picks = {} }
 obj.flowTimer = nil
 obj.pollTimers = {}
 
@@ -1457,7 +1456,7 @@ end
 
 -- The chooser
 
--- One entry per verb. `operands` names the screens it needs, in order, and each name keys both the builder that fills that screen and the pick it leaves behind in `flow.picks`
+-- One entry per verb. `operands` names the screens it needs, in order, and each name keys both the builder that fills that screen and the row picked there, in `flow.picks`
 local VERBS = {
   {
     key = "focusSpace",
@@ -1465,8 +1464,10 @@ local VERBS = {
     text = "Focus Space",
     subText = "Switch to another Mission Control Space",
     operands = { "space" },
+    -- Moving, sending or reordering a fullscreen Space does not work
+    fullscreenSpaces = true,
     run = function(self, picks)
-      self:focusSpaceById(picks.space)
+      self:focusSpaceById(picks.space.value)
     end,
   },
   {
@@ -1476,7 +1477,7 @@ local VERBS = {
     subText = "Add a Space to the end of a display",
     operands = { "display" },
     run = function(self, picks)
-      self:createSpaceOnDisplay(picks.display)
+      self:createSpaceOnDisplay(picks.display.value)
     end,
   },
   {
@@ -1486,7 +1487,7 @@ local VERBS = {
     subText = "Remove a Space; its windows move elsewhere",
     operands = { "spaceDeletable" },
     run = function(self, picks)
-      self:deleteById(picks.spaceDeletable)
+      self:deleteById(picks.spaceDeletable.value)
     end,
   },
   {
@@ -1497,7 +1498,7 @@ local VERBS = {
     operands = { "space", "position" },
     yabaiOnly = true,
     run = function(self, picks)
-      self:moveSpaceToPosition(picks.space, picks.position)
+      self:moveSpaceToPosition(picks.space.value, picks.position.value)
     end,
   },
   {
@@ -1509,7 +1510,7 @@ local VERBS = {
     yabaiOnly = true,
     multiDisplay = true,
     run = function(self, picks)
-      self:moveSpaceToDisplay(picks.space, picks.display)
+      self:moveSpaceToDisplay(picks.space.value, picks.display.value)
     end,
   },
   {
@@ -1519,7 +1520,7 @@ local VERBS = {
     subText = "Jump to a window, whichever Space it is on",
     operands = { "window" },
     run = function(self, picks)
-      self:focusWindowById(picks.window)
+      self:focusWindowById(picks.window.value)
     end,
   },
   {
@@ -1529,7 +1530,7 @@ local VERBS = {
     subText = "Push a window onto another Space",
     operands = { "window", "space" },
     run = function(self, picks)
-      self:moveWindowToSpace(picks.window, picks.space)
+      self:moveWindowToSpace(picks.window.value, picks.space.value)
     end,
   },
   {
@@ -1540,7 +1541,7 @@ local VERBS = {
     operands = { "window", "display" },
     multiDisplay = true,
     run = function(self, picks)
-      self:moveWindowToDisplay(picks.window, picks.display)
+      self:moveWindowToDisplay(picks.window.value, picks.display.value)
     end,
   },
 }
@@ -1552,21 +1553,20 @@ local function verbByKey(key)
   return nil
 end
 
--- Every operand screen is built the same way: asynchronously, from a fresh read, and handed back as a plain choices table. `picks` carries what earlier screens of the same verb already chose
+-- Every operand screen is built the same way: asynchronously, from a fresh read, and handed back as a plain choices table. `flow.picks` carries the rows picked on earlier screens of the same verb
 local OPERANDS = {}
 
-OPERANDS.space = function(self, picks, done)
-  -- Switching to a fullscreen Space works. Moving, sending or reordering one does not
-  local focusing = self.flow ~= nil and self.flow.verb.key == "focusSpace"
+OPERANDS.space = function(self, flow, done)
+  local window = flow.picks.window
   self:listSpaces(function(entries, err)
     if not entries then return done(nil, err) end
     local out = {}
     for _, e in ipairs(entries) do
       local blocked = nil
       -- A window already on a Space cannot be moved onto it, and a Space cannot be reordered relative to itself
-      if picks.windowSpaceId and e.id == picks.windowSpaceId then
+      if window and e.id == window.spaceId then
         blocked = "window is already here"
-      elseif e.isFullscreen and not focusing then
+      elseif e.isFullscreen and not flow.verb.fullscreenSpaces then
         blocked = "fullscreen app"
       end
       out[#out + 1] = {
@@ -1590,26 +1590,23 @@ OPERANDS.space = function(self, picks, done)
   end)
 end
 
-OPERANDS.spaceDeletable = function(self, picks, done)
+OPERANDS.spaceDeletable = function(self, _, done)
   self:listSpaces(function(entries, err)
     if not entries then return done(nil, err) end
-    self.byId = {}
-    for _, e in ipairs(entries) do
-      self.byId[e.id] = e
-    end
     done(self:choicesFor(entries), nil)
   end)
 end
 
-OPERANDS.display = function(self, picks, done)
+OPERANDS.display = function(self, flow, done)
+  local space, window = flow.picks.space, flow.picks.window
   self:listDisplays(function(entries, err)
     if not entries then return done(nil, err) end
     local out = {}
     for _, d in ipairs(entries) do
       local blocked = nil
-      if picks.spaceDisplayIndex and d.index == picks.spaceDisplayIndex then
+      if space and d.index == space.displayIndex then
         blocked = "already on this display"
-      elseif picks.windowDisplayIndex and d.index == picks.windowDisplayIndex then
+      elseif window and d.index == window.displayIndex then
         blocked = "window is already here"
       end
       out[#out + 1] = {
@@ -1630,10 +1627,10 @@ OPERANDS.display = function(self, picks, done)
 end
 
 -- Positions on the picked Space's own display. yabai numbers Mission Control positions across every display at once, so the positions offered are the ones its display actually occupies rather than 1..n
-OPERANDS.position = function(self, picks, done)
+OPERANDS.position = function(self, flow, done)
   self:listSpaces(function(entries, err)
     if not entries then return done(nil, err) end
-    local moving = findSpace(entries, picks.space)
+    local moving = findSpace(entries, flow.picks.space.value)
     if not moving then return done(nil, "that Space is already gone") end
 
     local out = {}
@@ -1655,7 +1652,7 @@ OPERANDS.position = function(self, picks, done)
   end)
 end
 
-OPERANDS.window = function(self, picks, done)
+OPERANDS.window = function(self, _, done)
   self:listWindows(function(entries, err)
     if not entries then return done(nil, err) end
     -- Grouped by application, then by title, so the list does not reshuffle every time a window is focused
@@ -1804,7 +1801,7 @@ function obj:showOperand()
   self.gen = self.gen + 1
   local gen = self.gen
 
-  OPERANDS[kind](self, flow.picks, function(choices, err)
+  OPERANDS[kind](self, flow, function(choices, err)
     if gen ~= self.gen then return end
     if not choices then
       self.logger.ef("could not build the %s list: %s", kind, tostring(err))
@@ -1824,7 +1821,7 @@ end
 function obj:startFlow(verbKey)
   local verb = verbByKey(verbKey)
   if not verb then return nil end
-  self.flow = { verb = verb, step = 1, picks = {}, trail = {} }
+  self.flow = { verb = verb, step = 1, picks = {} }
   return self.flow
 end
 
@@ -1833,18 +1830,7 @@ function obj:record(row)
   local flow = self.flow
   if not flow or not row or row.value == nil then return "ignore" end
 
-  local kind = flow.verb.operands[flow.step]
-  flow.picks[kind] = row.value
-  -- Carried forward so the next screen can grey out where the thing already is, rather than offering a move to nowhere
-  if kind == "window" then
-    flow.picks.windowSpaceId = row.spaceId
-    flow.picks.windowDisplayIndex = row.displayIndex
-  elseif kind == "space" then
-    flow.picks.spaceDisplayIndex = row.displayIndex
-  end
-  -- What the panel's breadcrumb reads back; the chooser has its own placeholder and ignores it
-  flow.trail[#flow.trail + 1] = row.text or ""
-
+  flow.picks[flow.verb.operands[flow.step]] = row
   flow.step = flow.step + 1
   if flow.step > #flow.verb.operands then return "run" end
   return "next"
@@ -1914,15 +1900,7 @@ function obj:back()
   end
 
   flow.step = flow.step - 1
-  local kind = flow.verb.operands[flow.step]
-  flow.picks[kind] = nil
-  -- The fields carried alongside a pick are dropped with it, or the level being returned to would go on greying out where the abandoned window used to be
-  if kind == "window" then
-    flow.picks.windowSpaceId, flow.picks.windowDisplayIndex = nil, nil
-  elseif kind == "space" then
-    flow.picks.spaceDisplayIndex = nil
-  end
-  if flow.trail then flow.trail[#flow.trail] = nil end
+  flow.picks[flow.verb.operands[flow.step]] = nil
 
   return self:showStep()
 end
@@ -2266,8 +2244,8 @@ function obj:breadcrumb()
   local flow = self.flow
   if not flow then return "yabai" end
   local parts = { flow.verb.text }
-  for _, label in ipairs(flow.trail or {}) do
-    parts[#parts + 1] = label
+  for i = 1, flow.step - 1 do
+    parts[#parts + 1] = flow.picks[flow.verb.operands[i]].text
   end
   return table.concat(parts, "  >  ")
 end
@@ -2321,7 +2299,7 @@ function obj:showLevel()
 
   local kind = flow.verb.operands[flow.step]
   fill(PROMPTS[kind] or "?", function(done)
-    OPERANDS[kind](self, flow.picks, done)
+    OPERANDS[kind](self, flow, done)
   end)
   return self
 end
@@ -2702,7 +2680,6 @@ function obj:stop()
     self.chooserKeys = nil
   end
 
-  self.byId = {}
   self.warned = {}
   -- Re-probed on the next start(), so installing yabai and reloading is enough to notice it
   self.yabaiResolved = nil
