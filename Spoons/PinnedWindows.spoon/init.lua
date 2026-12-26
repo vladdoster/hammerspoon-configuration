@@ -407,6 +407,13 @@ function obj:enforceAll()
   self:raiseAll()
 end
 
+-- `lock` is "lockSize" or "lockPos"
+function obj:toggleLock(entry, lock)
+  entry[lock] = not entry[lock]
+  entry.attempts, entry.resisted, entry.home = 0, false, nil
+  self:restoreFrame(entry)
+end
+
 -- Per-window accessibility watcher
 
 -- NOT window.filter's windowMoved, debounced 500ms (WINDOWMOVED_DELAY): that is a rubber band, not a lock. These raw AX notifications are undebounced
@@ -836,18 +843,14 @@ function obj:pinSubmenu(entry)
       title = "Lock Size",
       checked = entry.lockSize,
       fn = function()
-        entry.lockSize = not entry.lockSize
-        entry.attempts, entry.resisted, entry.home = 0, false, nil
-        self:restoreFrame(entry)
+        self:toggleLock(entry, "lockSize")
       end,
     },
     {
       title = "Lock Position",
       checked = entry.lockPos,
       fn = function()
-        entry.lockPos = not entry.lockPos
-        entry.attempts, entry.resisted, entry.home = 0, false, nil
-        self:restoreFrame(entry)
+        self:toggleLock(entry, "lockPos")
       end,
     },
   }
