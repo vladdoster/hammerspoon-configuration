@@ -67,7 +67,7 @@ with `name`/`version`/`author`/`license` metadata, `obj.logger`, documented conf
 
 `DeminimizeWindow`, `SummonWindow` and `Yabai` use `yabai` when it is installed. Without it, `Yabai` presses the buttons
 in Mission Control, `DeminimizeWindow` restores through Accessibility and cannot choose a Space, and `SummonWindow` only
-offers to go to the window. Its drag is off in `init.lua`, because the window stays behind on macOS 27.4.
+offers to go to the window.
 
 yabai answers queries over its socket with no special privileges, but creating, deleting and reordering Spaces goes
 through its scripting addition, a separate install. A machine can list Spaces through yabai and still fail to destroy
