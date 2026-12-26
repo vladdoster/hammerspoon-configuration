@@ -1873,67 +1873,8 @@ function obj:takePendingGoto()
   return true
 end
 
---- SummonWindow:diagnose() -> string
---- Method
---- Reports which windows each source finds, and why a window is or is not listed.
----
---- Parameters:
----  * None
----
---- Returns:
----  * The report text, which is also printed to the Console
----
---- Notes:
----  * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.
----  * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.
-function obj:diagnose()
-  local out = {}
-  local function say(fmt, ...)
-    out[#out + 1] = (select("#", ...) > 0) and string.format(fmt, ...) or tostring(fmt)
-  end
-
-  say("SummonWindow diagnose")
-  say(
-    "running=%s  deepScan=%s  includeMinimized=%s  filter=%s",
-    tostring(self.running),
-    tostring(self.deepScan),
-    tostring(self.includeMinimized),
-    tostring(self.windowFilter ~= nil)
-  )
-
-  if not (hs.spaces and hs.spaces.focusedSpace) then
-    say("")
-    say("hs.spaces is UNAVAILABLE on this build -- this Spoon cannot work.")
-    local text = table.concat(out, "\n")
-    print(text)
-    return text
-  end
-
-  local current = self:currentSpace()
-  local model = self:spaceModel(true)
-  -- Not reported as a plain "moveWindowToSpace=true": it exists on every build, and what matters is whether it does anything, which on macOS 15+ it does not
-  local major = tonumber((hs.host.operatingSystemVersionString() or ""):match("(%d+)%.")) or 0
-  say(
-    "accessibility=%s  secureInput=%s  dragFallback=%s",
-    tostring(hs.accessibilityState()),
-    tostring(hs.eventtap.isSecureInputEnabled()),
-    tostring(self.dragFallback)
-  )
-  -- Reported as a ladder, since which rung carries the work is now a three-way answer
-  local yabaiBin = self:yabaiBinary()
-  say(
-    "move ladder: 1.yabai=%s  2.native=%s  3.drag=%s",
-    not self.useYabai and "off" or yabaiBin or "not installed",
-    major >= 15 and "expected DEAD (Hammerspoon #3698)" or "may work on this macOS",
-    tostring(self.dragFallback)
-  )
-  say(
-    "current Space: %s (%s, type=%s)",
-    tostring(current),
-    current and (model.labels[current] or "unlabelled") or "unknown",
-    current and (model.types[current] or "unknown") or "n/a"
-  )
-
+-- The sections of diagnose(). `say` adds a line to the report
+local function reportSources(self, say, current, model, yabaiBin)
   -- Queried separately rather than through knownWindows(), so every window can be attributed
   local function idSetOf(getter)
     local set, n = {}, 0
@@ -2021,7 +1962,10 @@ function obj:diagnose()
   else
     say("  yabai                 %s", not self.useYabai and "(turned off)" or "(not installed)")
   end
+  return { ax = axSet, filter = filterSet, yabai = yabaiSet }
+end
 
+local function reportSpaces(say, current, model)
   say("")
   say("Spaces:")
   local ids = {}
@@ -2047,15 +1991,18 @@ function obj:diagnose()
       id == current and "  <- current" or ""
     )
   end
+  return #ids
+end
 
+local function reportSummonable(self, say, found, spaceCount, yabaiBin)
   local entries = self:candidates()
   say("")
   say("Summonable: %d window(s)", #entries)
   for _, e in ipairs(entries) do
     local tags = {}
-    if filterSet[e.winId] then tags[#tags + 1] = "filter" end
-    if axSet[e.winId] then tags[#tags + 1] = "ax" end
-    if yabaiSet[e.winId] then tags[#tags + 1] = "yabai" end
+    if found.filter[e.winId] then tags[#tags + 1] = "filter" end
+    if found.ax[e.winId] then tags[#tags + 1] = "ax" end
+    if found.yabai[e.winId] then tags[#tags + 1] = "yabai" end
     -- A row tagged only 'yabai' is invisible to Accessibility: summonable, with no fallback
     say(
       "  [%-16s] %-22s %-50s %s%s",
@@ -2069,7 +2016,7 @@ function obj:diagnose()
 
   if #entries == 0 then
     say("")
-    if #ids <= 1 then
+    if spaceCount <= 1 then
       say("Nothing to summon: only one Space exists.")
     elseif yabaiBin then
       say("Nothing to summon, and yabai is installed -- so if windows really are on the other")
@@ -2083,6 +2030,72 @@ function obj:diagnose()
       say("every Space regardless.")
     end
   end
+end
+
+--- SummonWindow:diagnose() -> string
+--- Method
+--- Reports which windows each source finds, and why a window is or is not listed.
+---
+--- Parameters:
+---  * None
+---
+--- Returns:
+---  * The report text, which is also printed to the Console
+---
+--- Notes:
+---  * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.
+---  * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.
+function obj:diagnose()
+  local out = {}
+  local function say(fmt, ...)
+    out[#out + 1] = (select("#", ...) > 0) and string.format(fmt, ...) or tostring(fmt)
+  end
+
+  say("SummonWindow diagnose")
+  say(
+    "running=%s  deepScan=%s  includeMinimized=%s  filter=%s",
+    tostring(self.running),
+    tostring(self.deepScan),
+    tostring(self.includeMinimized),
+    tostring(self.windowFilter ~= nil)
+  )
+
+  if not (hs.spaces and hs.spaces.focusedSpace) then
+    say("")
+    say("hs.spaces is UNAVAILABLE on this build -- this Spoon cannot work.")
+    local text = table.concat(out, "\n")
+    print(text)
+    return text
+  end
+
+  local current = self:currentSpace()
+  local model = self:spaceModel(true)
+  -- Not reported as a plain "moveWindowToSpace=true": it exists on every build, and what matters is whether it does anything, which on macOS 15+ it does not
+  local major = tonumber((hs.host.operatingSystemVersionString() or ""):match("(%d+)%.")) or 0
+  say(
+    "accessibility=%s  secureInput=%s  dragFallback=%s",
+    tostring(hs.accessibilityState()),
+    tostring(hs.eventtap.isSecureInputEnabled()),
+    tostring(self.dragFallback)
+  )
+  -- Reported as a ladder, since which rung carries the work is now a three-way answer
+  local yabaiBin = self:yabaiBinary()
+  say(
+    "move ladder: 1.yabai=%s  2.native=%s  3.drag=%s",
+    not self.useYabai and "off" or yabaiBin or "not installed",
+    major >= 15 and "expected DEAD (Hammerspoon #3698)" or "may work on this macOS",
+    tostring(self.dragFallback)
+  )
+  say(
+    "current Space: %s (%s, type=%s)",
+    tostring(current),
+    current and (model.labels[current] or "unlabelled") or "unknown",
+    current and (model.types[current] or "unknown") or "n/a"
+  )
+
+  local found = reportSources(self, say, current, model, yabaiBin)
+  local spaceCount = reportSpaces(say, current, model)
+  reportSummonable(self, say, found, spaceCount, yabaiBin)
 
   local text = table.concat(out, "\n")
   print(text)
