@@ -102,7 +102,7 @@ obj.focusAfterRestore = true
 --- Whether the reveal-first rungs of the ladder may run after placing has failed. Defaults to `true`.
 ---
 --- The only rungs that can pull you to another Space, and they run only once placing has failed, when the choice is between that risk and not restoring the window at all.
---- Set to `false` for a Spoon that is structurally incapable of moving you, and that occasionally does nothing instead.
+--- Set to `false` for a Spoon that never risks moving you, and that occasionally does nothing instead. Without yabai this has no effect, because revealing is the only step left.
 obj.allowRevealFirst = true
 
 --- DeminimizeWindow.returnAfterSpaceChange
@@ -110,6 +110,7 @@ obj.allowRevealFirst = true
 --- Whether to send you back if restoring a window changed the Space out from under you. Defaults to `true`.
 ---
 --- Applies only after a fully successful restore, where the window is here and being moved was therefore gratuitous. A partial success is left alone: you may well be looking at your window.
+--- Going back works by focusing the window, so it happens even with `DeminimizeWindow.focusAfterRestore` off.
 obj.returnAfterSpaceChange = true
 
 --- DeminimizeWindow.refuseFullscreenSpace
@@ -124,14 +125,14 @@ obj.refuseFullscreenSpace = true
 --- Whether windows of hidden applications (`cmd-H`) are offered alongside minimized ones. Defaults to `false`.
 ---
 --- Hiding an application and minimizing a window are different states: a hidden application's windows report `is-hidden` and not `is-minimized`, never appear in `hs.window.minimizedWindows()`, and need `hs.application:unhide()` rather than unminimizing.
---- Off by default, which is the answer to "why is the window I pressed cmd-H on not in the list".
+--- Off by default, which is the answer to "why is the window I pressed cmd-H on not in the list". Needs yabai; without it hidden windows are never listed.
 obj.includeHidden = false
 
 --- DeminimizeWindow.includeScratchpad
 --- Variable
 --- Whether yabai scratchpad windows are offered. Defaults to `false`.
 ---
---- yabai keeps a scratchpad window minimized as its hidden state, so every scratchpad would otherwise appear here, and restoring one behind yabai's back desynchronises its bookkeeping. Use `yabai -m window --toggle <label>` for those.
+--- This concerns a scratchpad window you minimized yourself: one yabai hides is ordered out rather than minimized, so it never appears here. Restoring one behind yabai's back desynchronises its bookkeeping. Use `yabai -m window --toggle <label>` for those.
 obj.includeScratchpad = false
 
 --- DeminimizeWindow.useAccessibilitySweep
@@ -146,7 +147,7 @@ obj.useAccessibilitySweep = true
 --- Variable
 --- Whether a menubar item listing minimized windows is created. Defaults to `false`.
 ---
---- Off by default: the hotkey is the point, and two sibling Spoons already occupy the menu bar. Takes effect on the next `DeminimizeWindow:start()`.
+--- Off by default: the hotkey is the point, and most of the sibling Spoons already occupy the menu bar. Takes effect on the next `DeminimizeWindow:start()`.
 obj.showInMenubar = false
 
 --- DeminimizeWindow.menubarTitle
@@ -194,6 +195,8 @@ obj.yabaiLastError = nil
 
 -- Kept current by the watcher below rather than fetched on open, since hs.menubar wants its menu synchronously and every source here is asynchronous
 obj.lastMenuItems = {}
+obj.menuGen = 0
+obj.menuTimer = nil
 obj.windowFilter = nil
 obj.menuEvents = nil
 obj.menuHandler = nil
@@ -203,8 +206,9 @@ obj.timers = {}
 
 obj.running = false
 obj.warned = {}
+obj.listGen = 0 -- bumped per list request, so a late answer cannot reopen the chooser
 
--- No hs.window.filter, unlike SummonWindow: its visible=true default discards exactly these windows, and keeping them costs a permanent AX watcher across every app. No query cache either
+-- The chooser uses no hs.window.filter, unlike SummonWindow: its visible=true default discards exactly these windows, and keeping them costs a permanent AX watcher across every app, which only the opt-in menubar item pays for. No query cache either
 
 -- Stateless helpers
 
@@ -351,6 +355,7 @@ local function settleAndKill(job)
   if job.task then pcall(function()
     if job.task:isRunning() then job.task:terminate() end
   end) end
+  os.remove(job.path)
 end
 
 -- Calls done() exactly once, or not at all if torn down in flight; answering twice would walk the ladder twice and issue a --focus nobody asked for
@@ -358,7 +363,8 @@ function obj:yabaiRun(args, done)
   local bin = self:yabaiBinary()
   if not bin then return done(false, nil, "not installed") end
 
-  local job = { task = nil, timer = nil, settled = false }
+  -- hs.task reads its pipe only after exit, and yabai cannot exit once the pipe is full (64 KB, about 85 windows), so the answer goes to a file
+  local job = { task = nil, timer = nil, settled = false, path = os.tmpname() }
   self.yabaiTasks[job] = true
 
   local function finish(ok, out, err)
@@ -368,8 +374,12 @@ function obj:yabaiRun(args, done)
     done(ok, out, err)
   end
 
-  -- Handed to execve verbatim with no shell in between, so nothing needs quoting or escaping
-  local okNew, made = pcall(hs.task.new, bin, function(code, out, err)
+  -- exec keeps the pid, so terminate() reaches yabai; as positional parameters, nothing needs quoting or escaping
+  local okNew, made = pcall(hs.task.new, "/bin/sh", function(code, _, err)
+    if job.settled then return end
+    local file = io.open(job.path, "rb")
+    local out = file and file:read("a")
+    if file then file:close() end
     if code == 0 then return finish(true, out, nil) end
     finish(
       false,
@@ -380,7 +390,7 @@ function obj:yabaiRun(args, done)
         (type(err) == "string" and err ~= "") and (": " .. err:gsub("%s+$", "")) or ""
       )
     )
-  end, args)
+  end, { "-c", 'exec "$@" >"$0"', job.path, bin, table.unpack(args) })
 
   if not okNew or not made then return finish(false, nil, "could not create the task (" .. tostring(made) .. ")") end
   -- Assigned before start(), so the completion callback can always find the task to reap
@@ -422,9 +432,11 @@ function obj:abortYabai()
 end
 
 -- Calls done(data, err) exactly once, with data nil on failure
-function obj:yabaiJSON(args, done)
+function obj:yabaiJSON(args, done, oneWindow)
   self:yabaiRun(args, function(ok, out, err)
     if not ok then
+      -- A refusal to describe one window is an answer, not an outage
+      if oneWindow then return done(nil, err) end
       self.yabaiLastError = tostring(err)
       -- A first query failing overwhelmingly means installed but not running. One line only
       self:warnOnce(
@@ -436,10 +448,11 @@ function obj:yabaiJSON(args, done)
       return done(nil, err)
     end
 
-    -- decode() raises on malformed input rather than returning nil
+    -- decode() logs malformed input and returns nil
     local okJson, decoded = pcall(hs.json.decode, out or "")
     if not okJson or type(decoded) ~= "table" then
       self:warnOnce("yabaijson", "could not parse yabai query output; the yabai CLI may have changed shape")
+      self.yabaiLastError = "unparseable output"
       return done(nil, "unparseable output")
     end
 
@@ -453,7 +466,7 @@ function obj:windowRecord(winId, done)
   self:yabaiJSON({ "-m", "query", "--windows", "--window", fmtId(winId) }, function(data, err)
     if type(data) ~= "table" or type(data.id) ~= "number" then return done(nil, err or "no such window") end
     done(data, nil)
-  end)
+  end, true)
 end
 
 -- The current Space
@@ -542,7 +555,7 @@ end
 --- Builds the list of restorable windows and hands it to a callback.
 ---
 --- Parameters:
----  * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys; `space` describes the Space they would be restored to; both are nil when `err` is set
+---  * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read
 ---
 --- Returns:
 ---  * The DeminimizeWindow object
@@ -557,12 +570,17 @@ function obj:collect(done)
     end
 
     local function merge(windows)
-      local byId = {}
+      local byId, scratchpads = {}, {}
 
       if type(windows) == "table" then
         for _, record in ipairs(windows) do
-          if type(record) == "table" and type(record.id) == "number" and self:isRestorable(record) then
-            byId[math.floor(record.id)] = { record = record }
+          if type(record) == "table" and type(record.id) == "number" then
+            local id = math.floor(record.id)
+            if self:isRestorable(record) then
+              byId[id] = { record = record }
+            elseif not self.includeScratchpad and type(record.scratchpad) == "string" and record.scratchpad ~= "" then
+              scratchpads[id] = true
+            end
           end
         end
       end
@@ -570,8 +588,9 @@ function obj:collect(done)
       if self.useAccessibilitySweep then
         local ok, wins = pcall(hs.window.minimizedWindows)
         if ok and type(wins) == "table" then
-          for _, win in ipairs(wins) do
+          for i, win in ipairs(wins) do
             local okId, id = pcall(win.id, win)
+            if id == 0 then id = -i end -- id lookup failed
             -- Every accessor is pcall'd, so a window dying here costs a row, not the list
             local okApp, app = pcall(win.application, win)
             local mine = false
@@ -580,7 +599,7 @@ function obj:collect(done)
               mine = okBundle and bundle == hs.processInfo.bundleID
             end
             -- Dropped here as well as in isRestorable: this half never passes through it
-            if okId and id and not mine then
+            if okId and id and not mine and not scratchpads[id] then
               id = math.floor(id)
               local slot = byId[id]
               if slot then
@@ -681,17 +700,17 @@ function obj:awaitRevealed(ctx, timeout, done)
   if not self:yabaiBinary() then return done(false) end
   self:pollUntil(function(answer)
     self:windowRecord(ctx.winId, function(record)
-      answer(record ~= nil and not record["is-minimized"])
+      answer(record ~= nil and not record["is-minimized"] and not record["is-hidden"])
     end)
   end, timeout, self.pollInterval, done)
 end
 
--- Not hs.spaces.windowSpaces(), which reports a MINIMIZED window as being here wherever it was minimized from; it is trustworthy once visible, hence the no-yabai branch below
+-- hs.spaces.windowSpaces() is trusted only once the window is visible, hence the no-yabai branch below
 function obj:awaitPlaced(ctx, timeout, done)
   -- Already here by definition: a sticky window reports one `space` but appears on every one
   if ctx.record and ctx.record["is-sticky"] then return done(true) end
 
-  if self:yabaiBinary() and ctx.index then
+  if self:yabaiBinary() and ctx.index and ctx.record then
     return self:pollUntil(function(answer)
       self:windowRecord(ctx.winId, function(record)
         if not record then return answer(false) end
@@ -712,7 +731,10 @@ end
 -- Three outcomes: "revealed but elsewhere" is a partial success, where "still in the Dock" is a rung that did nothing and needs the next
 function obj:verifyRestored(ctx, done)
   self:awaitRevealed(ctx, self.revealTimeout, function(revealed)
-    if not revealed then return done("still-minimized") end
+    if not revealed then
+      ctx.revealed = false
+      return done("still-minimized")
+    end
     ctx.revealed = true
     self:awaitPlaced(ctx, self.placeTimeout, function(placed)
       ctx.placed = placed
@@ -737,18 +759,21 @@ function STEPS.place(self, ctx, next)
   if ctx.placed then return next(true) end
   if ctx.placeFailed then return next(false, "placing already failed for this window") end
 
-  if not (self:yabaiBinary() and ctx.index) then
+  -- No record means yabai does not track this window and refuses every command on it, so it counts as absent
+  if not (self:yabaiBinary() and ctx.index and ctx.record) then
     -- Nothing here moves a window between Spaces, but if it is out of the Dock we can report where it landed -- and a window minimized on this Space is already where it was wanted
     if ctx.revealed then
+      -- Moves a window up to macOS 14 and does nothing since macOS 15, so awaitPlaced() decides
+      pcall(hs.spaces.moveWindowToSpace, ctx.win, ctx.spaceId)
       return self:awaitPlaced(ctx, self.placeTimeout, function(landed)
         ctx.placed = landed
         if landed then return next(true) end
         ctx.placeFailed = true
-        next(false, "no yabai; the window came back on the Space it was minimized from")
+        next(false, "yabai cannot move this window; it came back on the Space it was minimized from")
       end)
     end
     ctx.placeFailed = true
-    return next(false, "no yabai; nothing on this machine can move a window between Spaces")
+    return next(false, "yabai cannot move this window, and nothing else here can")
   end
 
   -- Sticky windows are already everywhere, and --space would pin them to one; only the move is skipped
@@ -794,10 +819,8 @@ function STEPS.unminimize(self, ctx, next)
   if not ctx.win then return next(false, "no window object") end
 
   -- A window can be hidden AND minimized, in which case unminimizing alone leaves it invisible
-  if self.includeHidden then
-    local app = ctx.win:application()
-    if app then pcall(app.unhide, app) end
-  end
+  local app = ctx.win:application()
+  if app and app:isHidden() then app:unhide() end
 
   local ok, err = pcall(ctx.win.unminimize, ctx.win)
   if not ok then return next(false, "unminimize threw (" .. tostring(err) .. ")") end
@@ -979,31 +1002,34 @@ function obj:finishRestore(ctx, engine, why)
   local label = string.format("%s - %s", ctx.appName, truncate(ctx.title, self.titleMax))
 
   if engine and ctx.placed then
-    if self.focusAfterRestore then
-      -- yabai first here, the reverse of everywhere else and measured: on macOS 26 focus() returns cleanly without changing the frontmost app, where `yabai --focus` always moves the keyboard
-      if self:yabaiBinary() then
-        self:yabaiRun({ "-m", "window", "--focus", fmtId(ctx.winId) }, function(ok, _, err)
-          if not ok then self.logger.f("could not focus window %s: %s", tostring(ctx.winId), tostring(err)) end
-        end)
-      elseif ctx.win then
+    local moved = false
+    if self.returnAfterSpaceChange and ctx.spaceId and hs.spaces then
+      -- On show on any display counts: yabai and hs.spaces can disagree about which display is current
+      local ok, shown = pcall(hs.spaces.activeSpaces)
+      moved = ok and type(shown) == "table" and not hs.fnutils.contains(shown, ctx.spaceId)
+      if moved then self.logger.wf("restoring moved you off Space %s; going back", tostring(ctx.spaceId)) end
+    end
+
+    -- Focusing the window also goes back to its Space. hs.spaces.gotoSpace() looks for Mission Control in the Dock, which macOS 27 moved it out of
+    if self.focusAfterRestore or moved then
+      local function focusWindow()
+        if not ctx.win then return end
         -- Raised first, so it is frontmost WITHIN its app before that app comes forward
         pcall(ctx.win.raise, ctx.win)
         pcall(ctx.win.focus, ctx.win)
         local okApp, app = pcall(ctx.win.application, ctx.win)
         if okApp and app then pcall(app.activate, app) end
       end
-    end
 
-    -- Being moved anyway means something switched Spaces gratuitously; the window is here
-    if self.returnAfterSpaceChange and ctx.spaceId and hs.spaces and hs.spaces.gotoSpace then
-      local ok, now = pcall(hs.spaces.focusedSpace)
-      if ok and now and now ~= ctx.spaceId then
-        self.logger.wf(
-          "restoring moved the current Space to %s; going back to %s",
-          tostring(now),
-          tostring(ctx.spaceId)
-        )
-        pcall(hs.spaces.gotoSpace, ctx.spaceId)
+      -- yabai first here, the reverse of everywhere else and measured: on macOS 26 focus() returns cleanly without changing the frontmost app, where `yabai --focus` always moves the keyboard
+      if self:yabaiBinary() then
+        self:yabaiRun({ "-m", "window", "--focus", fmtId(ctx.winId) }, function(ok, _, err)
+          if ok then return end
+          self.logger.f("yabai could not focus window %s: %s", tostring(ctx.winId), tostring(err))
+          focusWindow()
+        end)
+      else
+        focusWindow()
       end
     end
 
@@ -1011,7 +1037,7 @@ function obj:finishRestore(ctx, engine, why)
     return self
   end
 
-  if ctx.revealed then
+  if ctx.revealed and not (ctx.win and ctx.win:isMinimized()) then
     -- Partial: out of the Dock but elsewhere, so emphatically not focused, and no trip back
     self.logger.wf("restored %s, but could not place it on this Space: %s", label, tostring(why or "unknown"))
     hs.alert.show(string.format("Restored %s, but it stayed on another Space", ctx.appName), self.alertDuration + 1)
@@ -1092,7 +1118,7 @@ function obj:restoreById(winId)
       ctx.record = record or ctx.record
 
       -- Restored by somebody else while the chooser was open; place and focus it anyway
-      if ctx.record and ctx.record["is-minimized"] == false then
+      if ctx.record and ctx.record["is-minimized"] == false and not ctx.record["is-hidden"] then
         self.logger.f("window %s is already out of the Dock; placing it only", tostring(winId))
         ctx.revealed = true
       end
@@ -1100,18 +1126,17 @@ function obj:restoreById(winId)
       self:runLadder(ctx)
     end
 
-    -- Also how a window that died between listing and picking is caught: yabai exits non-zero
-    if not self:yabaiBinary() then return begin(nil) end
+    -- role() is "" for a window that has closed, where isMinimized() answers false and reads as out of the Dock
+    local function beginWithoutRecord(why)
+      if slot.win and slot.win:role() ~= "" then return begin(nil) end
+      self.logger.wf("window %s is gone (%s)", tostring(winId), tostring(why))
+      giveUp("that window is no longer available")
+    end
+
+    if not self:yabaiBinary() then return beginWithoutRecord("no answer from Accessibility") end
     self:windowRecord(winId, function(record, recErr)
       if self.pending ~= ctx then return end
-      if not record then
-        -- An hs.window we hold proves it exists whatever yabai thinks, so only absence is fatal
-        if not slot.win then
-          self.logger.wf("window %s is gone (%s)", tostring(winId), tostring(recErr))
-          return giveUp("that window is no longer available")
-        end
-        return begin(nil)
-      end
+      if not record then return beginWithoutRecord(recErr) end
       begin(record)
     end)
   end)
@@ -1139,7 +1164,10 @@ function obj:restore()
     return self
   end
 
+  self.listGen = self.listGen + 1
+  local gen = self.listGen
   self:collect(function(items, _, err)
+    if gen ~= self.listGen then return end
     if err then
       self.logger.wf("could not build the window list: %s", tostring(err))
       hs.alert.show("DeminimizeWindow: " .. tostring(err), self.alertDuration + 1)
@@ -1171,7 +1199,10 @@ end
 ---
 --- Unlike `DeminimizeWindow:restore()` this never restores anything by itself, so it is the method to bind if you would always rather see the list first.
 function obj:show()
+  self.listGen = self.listGen + 1
+  local gen = self.listGen
   self:collect(function(items, _, err)
+    if gen ~= self.listGen then return end
     if err then
       hs.alert.show("DeminimizeWindow: " .. tostring(err), self.alertDuration + 1)
       return
@@ -1179,15 +1210,16 @@ function obj:show()
 
     local chooser = self:ensureChooser()
     if #items == 0 then
-      -- valid = false keeps the row from dismissing the chooser when it is selected
+      -- No winId, so picking the row only closes the chooser
       chooser:choices({
-        { text = "No minimized windows", subText = "Nothing is in the Dock", valid = false },
+        { text = "No minimized windows", subText = "Nothing is in the Dock" },
       })
     else
       chooser:choices(self:choiceList(items))
     end
     chooser:query("")
-    chooser:show()
+    -- show() on an open chooser would record the window to focus again twice and clear it only once
+    if not chooser:isVisible() then chooser:show() end
   end)
   return self
 end
@@ -1208,7 +1240,7 @@ end
 
 -- Menubar
 
--- Callback-driven, since hs.menubar wants its menu synchronously: refreshed when asked for, showing the previous list until the new one lands
+-- hs.menubar wants its menu synchronously, so this shows the list the window filter last refreshed
 function obj:buildMenu()
   local items = self.lastMenuItems or {}
   local menu = {}
@@ -1240,8 +1272,10 @@ end
 -- The menu cannot wait for a subprocess: popupMenu() returns immediately rather than blocking until close, so the set-menu-then-pop trick would tear it down as fast as it appeared
 function obj:refreshMenu()
   if not self.menubarItem then return self end
+  self.menuGen = self.menuGen + 1
+  local gen = self.menuGen
   self:collect(function(items)
-    self.lastMenuItems = items or {}
+    if items and gen == self.menuGen then self.lastMenuItems = items end
   end)
   return self
 end
@@ -1275,7 +1309,7 @@ end
 ---  * The DeminimizeWindow object
 ---
 --- Calling this on an already-started Spoon restarts it cleanly.
---- Nothing polls and no timer runs while idle. The window list is built on demand, when the hotkey is pressed or the menu is pulled down.
+--- Nothing polls and no timer runs while idle. The window list is built when the hotkey is pressed. With the menubar item on, a window filter also rebuilds it whenever a window is minimized, restored or closed.
 --- Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.
 function obj:start()
   if self.running then self:stop() end
@@ -1316,8 +1350,14 @@ function obj:start()
         hs.window.filter.windowUnminimized,
         hs.window.filter.windowDestroyed,
       }
+      -- One refresh per burst: an app that quits reports each of its windows. Not restarted, so steady events cannot starve it
       self.menuHandler = function()
-        self:refreshMenu()
+        if self.menuTimer then return end
+        self.menuTimer = self:track(hs.timer.doAfter(0.2, function()
+          self.timers[self.menuTimer] = nil
+          self.menuTimer = nil
+          self:refreshMenu()
+        end))
       end
       self.windowFilter:subscribe(self.menuEvents, self.menuHandler)
 
@@ -1359,6 +1399,7 @@ function obj:stop()
   -- First, before any handle is dropped: a yabai command in flight would otherwise answer into a half-torn-down Spoon and walk the ladder on into a --focus
   self:abortYabai()
   self:abortTimers()
+  self.menuTimer = nil
   self.pending = nil
 
   -- By the exact (events, fn) pair, so the refcounted global watcher is actually released
