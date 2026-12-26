@@ -55,8 +55,8 @@
       },
       {
         "def": "BatteryMonitor:update([arming]) -> self",
-        "desc": "Reads the battery once and brings the menubar title and the rules up to date.",
-        "doc": "Reads the battery once and brings the menubar title and the rules up to date.\n\nParameters:\n * arming - An optional boolean. When true, rules whose threshold is already crossed are recorded as crossed without firing\n\nReturns:\n * The BatteryMonitor object\n\nCalled for you by the battery watcher and the fallback timer; exposed for prodding from the Console.",
+        "desc": "Reads the battery once and brings the menubar icon and the rules up to date.",
+        "doc": "Reads the battery once and brings the menubar icon and the rules up to date.\n\nParameters:\n * arming - An optional boolean. When true, rules whose threshold is already crossed are recorded as crossed without firing\n\nReturns:\n * The BatteryMonitor object\n\nCalled for you by the battery watcher and the fallback timer; exposed for prodding from the Console.",
         "name": "update",
         "notes": [],
         "parameters": [
@@ -70,7 +70,7 @@
         ],
         "signature": "BatteryMonitor:update([arming]) -> self",
         "stripped_doc": [
-          "Reads the battery once and brings the menubar title and the rules up to date.",
+          "Reads the battery once and brings the menubar icon and the rules up to date.",
           ""
         ],
         "type": "Method"
@@ -280,7 +280,7 @@
       {
         "def": "BatteryMonitor.brightnessOnPowerChange",
         "desc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.",
-        "doc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.\n\nSet to `nil` to leave brightness alone.",
+        "doc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.\n\nSet to `false` to leave brightness alone.",
         "name": "brightnessOnPowerChange",
         "notes": [],
         "parameters": [],
@@ -289,14 +289,14 @@
         "stripped_doc": [
           "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.",
           "",
-          "Set to `nil` to leave brightness alone."
+          "Set to `false` to leave brightness alone."
         ],
         "type": "Variable"
       },
       {
         "def": "BatteryMonitor.iconStyle",
         "desc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.",
-        "doc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.\n\nBaked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.\n\nThe defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.\n\nEach grey matches the luminance of the system icon: body 116, tip 138, digits and bolt 13. Each part has its own grey because the system icon uses a different grey for each part.\n\nNone of these greys follows the system appearance. They suit a dark menubar and look heavy on a light one. The percentage is part of the image, so it does not follow the appearance either.",
+        "doc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.\n\nBaked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.\nKeys left out keep their defaults.\n\nThe defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.\n\nEach grey matches the luminance of the system icon: body 116, tip 138, digits and bolt 13. Each part has its own grey because the system icon uses a different grey for each part.\n\nNone of these greys follows the system appearance. They suit a dark menubar and look heavy on a light one. The percentage is part of the image, so it does not follow the appearance either.",
         "name": "iconStyle",
         "notes": [],
         "parameters": [],
@@ -306,6 +306,7 @@
           "Geometry, colours and font of the drawn menubar battery. Sizes are in points.",
           "",
           "Baked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.",
+          "Keys left out keep their defaults.",
           "",
           "The defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.",
           "",
@@ -382,7 +383,7 @@
       {
         "def": "BatteryMonitor.rules",
         "desc": "The alert rules, evaluated in order on every update.",
-        "doc": "The alert rules, evaluated in order on every update.\n\nEach entry is a table:\n * onBattery - Boolean; the rule is inert unless the power source matches\n * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)\n * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`\n * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing\n * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires\n\nA rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.",
+        "doc": "The alert rules, evaluated in order on every update.\n\nEach entry is a table:\n * onBattery - Boolean; the rule is inert unless the power source matches\n * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)\n * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`\n * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either\n * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires\n\nA rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.",
         "name": "rules",
         "notes": [],
         "parameters": [],
@@ -395,7 +396,7 @@
           " * onBattery - Boolean; the rule is inert unless the power source matches",
           " * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)",
           " * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`",
-          " * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing",
+          " * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either",
           " * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires",
           "",
           "A rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered."
@@ -425,7 +426,7 @@
       {
         "def": "BatteryMonitor.brightnessOnPowerChange",
         "desc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.",
-        "doc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.\n\nSet to `nil` to leave brightness alone.",
+        "doc": "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.\n\nSet to `false` to leave brightness alone.",
         "name": "brightnessOnPowerChange",
         "notes": [],
         "parameters": [],
@@ -434,7 +435,7 @@
         "stripped_doc": [
           "Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.",
           "",
-          "Set to `nil` to leave brightness alone."
+          "Set to `false` to leave brightness alone."
         ],
         "type": "Variable"
       },
@@ -473,7 +474,7 @@
       {
         "def": "BatteryMonitor.iconStyle",
         "desc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.",
-        "doc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.\n\nBaked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.\n\nThe defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.\n\nEach grey matches the luminance of the system icon: body 116, tip 138, digits and bolt 13. Each part has its own grey because the system icon uses a different grey for each part.\n\nNone of these greys follows the system appearance. They suit a dark menubar and look heavy on a light one. The percentage is part of the image, so it does not follow the appearance either.",
+        "doc": "Geometry, colours and font of the drawn menubar battery. Sizes are in points.\n\nBaked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.\nKeys left out keep their defaults.\n\nThe defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.\n\nEach grey matches the luminance of the system icon: body 116, tip 138, digits and bolt 13. Each part has its own grey because the system icon uses a different grey for each part.\n\nNone of these greys follows the system appearance. They suit a dark menubar and look heavy on a light one. The percentage is part of the image, so it does not follow the appearance either.",
         "name": "iconStyle",
         "notes": [],
         "parameters": [],
@@ -483,6 +484,7 @@
           "Geometry, colours and font of the drawn menubar battery. Sizes are in points.",
           "",
           "Baked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.",
+          "Keys left out keep their defaults.",
           "",
           "The defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.",
           "",
@@ -509,7 +511,7 @@
       {
         "def": "BatteryMonitor.rules",
         "desc": "The alert rules, evaluated in order on every update.",
-        "doc": "The alert rules, evaluated in order on every update.\n\nEach entry is a table:\n * onBattery - Boolean; the rule is inert unless the power source matches\n * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)\n * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`\n * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing\n * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires\n\nA rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.",
+        "doc": "The alert rules, evaluated in order on every update.\n\nEach entry is a table:\n * onBattery - Boolean; the rule is inert unless the power source matches\n * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)\n * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`\n * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either\n * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires\n\nA rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.",
         "name": "rules",
         "notes": [],
         "parameters": [],
@@ -522,7 +524,7 @@
           " * onBattery - Boolean; the rule is inert unless the power source matches",
           " * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)",
           " * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`",
-          " * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing",
+          " * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either",
           " * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires",
           "",
           "A rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered."
@@ -779,8 +781,8 @@
       },
       {
         "def": "BatteryMonitor:update([arming]) -> self",
-        "desc": "Reads the battery once and brings the menubar title and the rules up to date.",
-        "doc": "Reads the battery once and brings the menubar title and the rules up to date.\n\nParameters:\n * arming - An optional boolean. When true, rules whose threshold is already crossed are recorded as crossed without firing\n\nReturns:\n * The BatteryMonitor object\n\nCalled for you by the battery watcher and the fallback timer; exposed for prodding from the Console.",
+        "desc": "Reads the battery once and brings the menubar icon and the rules up to date.",
+        "doc": "Reads the battery once and brings the menubar icon and the rules up to date.\n\nParameters:\n * arming - An optional boolean. When true, rules whose threshold is already crossed are recorded as crossed without firing\n\nReturns:\n * The BatteryMonitor object\n\nCalled for you by the battery watcher and the fallback timer; exposed for prodding from the Console.",
         "name": "update",
         "notes": [],
         "parameters": [
@@ -794,7 +796,7 @@
         ],
         "signature": "BatteryMonitor:update([arming]) -> self",
         "stripped_doc": [
-          "Reads the battery once and brings the menubar title and the rules up to date.",
+          "Reads the battery once and brings the menubar icon and the rules up to date.",
           ""
         ],
         "type": "Method"
