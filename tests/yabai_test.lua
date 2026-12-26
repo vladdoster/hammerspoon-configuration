@@ -1,0 +1,157 @@
+-- vim: set expandtab filetype=lua shiftwidth=2 softtabstop=2 tabstop=2 textwidth=120:
+package.path = arg[0]:match("^(.-)[^/]*$") .. "?.lua;" .. package.path
+local fake = require("fake_hs")
+local equal, test = fake.equal, fake.test
+
+local function screen(uuid)
+  return {
+    frame = function()
+      return { x = 0, y = 0, w = 1600, h = 1000 }
+    end,
+    getUUID = function()
+      return uuid
+    end,
+    name = function()
+      return uuid
+    end,
+  }
+end
+
+-- A Yabai Spoon with its panel open, three windows and three desktops. `ran` lists what a verb was asked to do
+local function openPanel(readTime)
+  local keys, modal = {}, {}
+  function modal.bind(_, mods, key, press, release)
+    keys[(mods[1] or "") .. key] = { press = press, release = release }
+  end
+  function modal:enter()
+    self.entered()
+  end
+  function modal:exit()
+    self.exited()
+  end
+  local left = screen("LEFT")
+  fake.install({
+    drawing = {
+      getTextDrawingSize = function()
+        return { w = 10, h = 10 }
+      end,
+    },
+    hotkey = {
+      modal = {
+        new = function()
+          return modal
+        end,
+      },
+    },
+    screen = {
+      allScreens = function()
+        return { left }
+      end,
+      mainScreen = function()
+        return left
+      end,
+    },
+  })
+
+  local yabai, ran = fake.load("Yabai"), {}
+  local function answer(done, list)
+    if not readTime then return done(list) end
+    hs.timer.doAfter(readTime, function()
+      done(list)
+    end)
+  end
+  function yabai.listSpaces(_, done)
+    local list = {}
+    for i = 1, 3 do
+      list[i] = { id = 100 + i, index = i, number = i, screenName = "LEFT", displayIndex = 1, managedCount = 0 }
+    end
+    answer(done, list)
+  end
+  function yabai.listWindows(_, done)
+    local list = {}
+    for i = 1, 3 do
+      list[i] = { winId = i, appName = "App", title = "w" .. i, spaceId = 101, spaceName = "Desktop 1" }
+    end
+    answer(done, list)
+  end
+  function yabai.deleteById(_, id)
+    ran[#ran + 1] = "delete " .. id
+  end
+  function yabai.moveWindowToSpace(_, window, space)
+    ran[#ran + 1] = string.format("move %d to %d", window, space)
+  end
+  yabai:enterModal()
+
+  local function press(key)
+    if keys[key].press then keys[key].press() end
+  end
+  local function release(key)
+    keys[key].release()
+  end
+  return press, release, ran
+end
+
+test("yabai: keys run in the order they were pressed", function()
+  local press, release, ran = openPanel()
+  -- d is let go first, and on its own it means Delete Space
+  press("m")
+  press("d")
+  release("d")
+  release("m")
+  press("3")
+  release("3")
+  equal(table.concat(ran, ", "), "move 3 to 103", "typing md3 fast")
+end)
+
+test("yabai: keys typed while a list loads are kept", function()
+  local press, release, ran = openPanel(0.5)
+  for _, key in ipairs({ "m", "d", "3" }) do
+    press(key)
+    release(key)
+  end
+  fake.advance(2)
+  equal(table.concat(ran, ", "), "move 3 to 103", "typing md3 during a slow read")
+end)
+
+test("yabai: desktops have the same number with and without yabai", function()
+  local spaces = { LEFT = { 10, 11 }, RIGHT = { 30, 31 } }
+  fake.install({
+    screen = {
+      allScreens = function()
+        return { screen("LEFT"), screen("RIGHT") }
+      end,
+    },
+    spaces = {
+      activeSpaceOnScreen = function(uuid)
+        return spaces[uuid][1]
+      end,
+      data_managedDisplaySpaces = function()
+        return {
+          { ["Display Identifier"] = "RIGHT", Spaces = { { ManagedSpaceID = 30 }, { ManagedSpaceID = 31 } } },
+          { ["Display Identifier"] = "LEFT", Spaces = { { ManagedSpaceID = 10 }, { ManagedSpaceID = 11 } } },
+        }
+      end,
+      spacesForScreen = function(uuid)
+        return spaces[uuid]
+      end,
+      spaceType = function()
+        return "user"
+      end,
+      windowsForSpace = function()
+        return {}
+      end,
+    },
+  })
+  local yabai = fake.load("Yabai")
+  local rows = {}
+  for i, id in ipairs({ 30, 31, 10, 11 }) do
+    rows[i] = { id = id, index = i, display = i < 3 and 1 or 2 }
+  end
+  local numbers = {}
+  for _, entry in ipairs(yabai:assembleYabai(rows, {}, {})) do
+    numbers[entry.id] = entry.number
+  end
+  for _, entry in ipairs(yabai:assembleSpaces()) do
+    equal(entry.number, numbers[entry.id], "number of Space " .. entry.id)
+  end
+end)
