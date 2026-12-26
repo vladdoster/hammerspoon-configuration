@@ -17,13 +17,13 @@
 --- check that the caller owns the window or is the Dock -- and it still returns `true`
 --- (Hammerspoon issue #3698, open since 2024). So a move is attempted three ways in turn and
 --- every one is verified against where the window actually ended up, because all three lie:
---- yabai first, through a scripting addition injected into Dock.app that the window server
---- still trusts; the native call second, kept for the day it works again; and physically
---- dragging the window across last.
+--- yabai first, which still has a way to ask that the window server grants; the native call
+--- second, kept for the day it works again; and physically dragging the window across last.
 ---
---- Windows that cannot be moved are never listed. A fullscreen or tiled window lives in its
---- own managed Space and the window server refuses to move windows out of one, so listing
---- them would only produce rows that fail when clicked.
+--- Fullscreen and tiled windows are never listed. They live in their own managed Space and the
+--- window server refuses to move windows out of one, so listing them would only produce rows
+--- that fail when clicked. Windows on another display are listed, but only yabai can bring one
+--- over on macOS 15 and later, because a drag stays on one display.
 
 local obj = {}
 obj.__index = obj
@@ -53,7 +53,7 @@ obj.deepScan = true
 --- Whether minimized windows on other Spaces are offered. Defaults to `false`.
 ---
 --- When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.
---- Depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only source that reports minimized windows.
+--- Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.
 obj.includeMinimized = false
 
 --- SummonWindow.useMissionControlNames
@@ -66,6 +66,8 @@ obj.useMissionControlNames = false
 --- SummonWindow.focusAfterMove
 --- Variable
 --- Whether a summoned window is focused and raised once it arrives. Defaults to `true`.
+---
+--- The drag focuses the window either way, because it has to raise it to pick it up.
 obj.focusAfterMove = true
 
 --- SummonWindow.chooserRows
@@ -109,8 +111,9 @@ obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 --- Variable
 --- Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.
 ---
---- yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse, because its scripting addition is injected into Dock.app, one of the few processes the window server still trusts with the request.
---- That injection needs System Integrity Protection partially disabled and the addition loaded (`sudo yabai --load-sa`), so it can never be the only strategy. An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.
+--- yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.
+--- Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.
+--- An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.
 --- yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.
 --- A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.
 obj.useYabai = true
@@ -134,7 +137,7 @@ obj.yabaiTimeout = 1.5
 --- Variable
 --- How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.
 ---
---- yabai exiting zero means the command was accepted, not that the window moved: on recent macOS builds the scripting addition can be loaded, report success and do nothing. The move is verified exactly as the other two rungs are.
+--- yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.
 obj.yabaiVerifyTimeout = 0.6
 
 --- SummonWindow.yabaiCacheSeconds
@@ -186,6 +189,9 @@ obj.dragTiming = {
   verifyTimeout = 1.50, -- how long to keep asking whether the window actually landed
 }
 
+-- Lets a config name only the stages it changes
+local dragDefaults = { __index = obj.dragTiming }
+
 -- Internal state
 
 -- Fields rather than locals in start(): userdata whose __gc would tear down the real resource
@@ -225,6 +231,9 @@ obj.yabaiFailedAt = nil
 
 obj.running = false
 obj.warned = {}
+
+-- Counts stops, so a move ladder still waiting on a timer can tell that it was abandoned
+obj.epoch = 0
 
 -- Stateless helpers
 
@@ -302,9 +311,9 @@ end
 
 function obj:spacesFor(win)
   if not (hs.spaces and hs.spaces.windowSpaces) then return nil end
-  local ok, spaces = pcall(hs.spaces.windowSpaces, win)
+  local ok, spaces, why = pcall(hs.spaces.windowSpaces, win)
   if not ok or type(spaces) ~= "table" then
-    self:warnOnce("windowSpaces", "hs.spaces.windowSpaces failed (%s)", tostring(spaces))
+    self:warnOnce("windowSpaces", "hs.spaces.windowSpaces failed (%s)", tostring(why or spaces))
     return nil
   end
   return spaces
@@ -354,6 +363,9 @@ end
 
 -- The Space we would be moving a window into, or nil plus a reason to show the user
 function obj:summonableSpace()
+  -- Mid-drag the current Space is only a stop on the way
+  if self.dragJob then return nil, "a drag is already in progress" end
+
   local current = self:currentSpace()
   if not current then return nil, "hs.spaces is unavailable" end
 
@@ -365,12 +377,13 @@ end
 
 -- Reads real Mission Control names, at the cost of opening Mission Control
 function obj:missionControlNames()
-  if not self.useMissionControlNames then return {} end
+  -- One failure is enough: every further try would open Mission Control for nothing
+  if not self.useMissionControlNames or self.warned.mcNames then return {} end
   if not (hs.spaces and hs.spaces.missionControlSpaceNames) then return {} end
 
-  local ok, byScreen = pcall(hs.spaces.missionControlSpaceNames)
+  local ok, byScreen, why = pcall(hs.spaces.missionControlSpaceNames)
   if not ok or type(byScreen) ~= "table" then
-    self:warnOnce("mcNames", "hs.spaces.missionControlSpaceNames failed (%s)", tostring(byScreen))
+    self:warnOnce("mcNames", "hs.spaces.missionControlSpaceNames failed (%s)", tostring(why or byScreen))
     return {}
   end
 
@@ -387,13 +400,13 @@ function obj:missionControlNames()
 end
 
 -- One Space snapshot per list build: labels, types to reject fullscreen, and a global order matching Mission Control. spaceType() re-reads everything per call, so it runs once per Space
-function obj:spaceModel()
+function obj:spaceModel(withNames)
   local model = { labels = {}, types = {}, order = {} }
   if not (hs.spaces and hs.spaces.allSpaces) then return model end
 
-  local ok, all = pcall(hs.spaces.allSpaces)
+  local ok, all, why = pcall(hs.spaces.allSpaces)
   if not ok or type(all) ~= "table" then
-    self:warnOnce("allSpaces", "hs.spaces.allSpaces failed (%s)", tostring(all))
+    self:warnOnce("allSpaces", "hs.spaces.allSpaces failed (%s)", tostring(why or all))
     return model
   end
 
@@ -410,13 +423,13 @@ function obj:spaceModel()
     return a < b
   end)
 
-  local names = self:missionControlNames()
+  local names = withNames and self:missionControlNames() or {}
   local rank = 0
 
   for _, uuid in ipairs(uuids) do
-    -- Naming the screen only helps when there is more than one
+    -- Naming the screen only helps when there is more than one, each with Spaces of its own
     local screenLabel
-    if #uuids > 1 then
+    if #uuids > 1 and hs.spaces.screensHaveSeparateSpaces() then
       local scr = hs.screen.find(uuid)
       screenLabel = (scr and scr:name()) or "Display"
     end
@@ -509,7 +522,8 @@ function obj:yabaiRun(args, done)
   local bin = self:yabaiBinary()
   if not bin then return done(false, nil, "not installed") end
 
-  local job = { task = nil, timer = nil, settled = false }
+  -- hs.task reads its pipe only after exit, and yabai cannot exit once the pipe is full (64 KB, about 85 windows), so the answer goes to a file
+  local job = { task = nil, timer = nil, settled = false, path = os.tmpname() }
   self.yabaiTasks[job] = true
 
   local function finish(ok, out, err)
@@ -521,12 +535,17 @@ function obj:yabaiRun(args, done)
     if job.task then pcall(function()
       if job.task:isRunning() then job.task:terminate() end
     end) end
+    os.remove(job.path)
     self.yabaiTasks[job] = nil
     done(ok, out, err)
   end
 
-  -- Handed to execve verbatim with no shell in between, so nothing needs quoting or escaping
-  local okNew, made = pcall(hs.task.new, bin, function(code, out, err)
+  -- exec keeps the pid, so terminate() reaches yabai; as positional parameters, nothing needs quoting or escaping
+  local okNew, made = pcall(hs.task.new, "/bin/sh", function(code, _, err)
+    if job.settled then return end
+    local file = io.open(job.path, "rb")
+    local out = file and file:read("a")
+    if file then file:close() end
     if code == 0 then return finish(true, out, nil) end
     finish(
       false,
@@ -537,7 +556,7 @@ function obj:yabaiRun(args, done)
         (type(err) == "string" and err ~= "") and (": " .. err:gsub("%s+$", "")) or ""
       )
     )
-  end, args)
+  end, { "-c", 'exec "$@" >"$0"', job.path, bin, table.unpack(args) })
 
   if not okNew or not made then return finish(false, nil, "could not create the task (" .. tostring(made) .. ")") end
   -- Assigned before start(), so the completion callback can always find the task to reap
@@ -576,6 +595,7 @@ function obj:abortYabai()
       if job.task then pcall(function()
         if job.task:isRunning() then job.task:terminate() end
       end) end
+      os.remove(job.path)
       n = n + 1
     end
   end
@@ -609,6 +629,8 @@ function obj:yabaiQuery(kind, force, done)
 
   self:yabaiRun({ "--message", "query", "--" .. kind }, function(ok, out, err)
     local data, why
+    -- A list from before yabai stopped answering offers windows it can no longer move
+    self.yabaiCache[kind] = nil
     if not ok then
       -- A first query failing overwhelmingly means installed but not running; worth one line, since the alternative is silently paying for a second-long drag forever
       why = err
@@ -621,7 +643,7 @@ function obj:yabaiQuery(kind, force, done)
         tostring(err)
       )
     else
-      -- decode() raises on malformed input rather than returning nil
+      -- decode() logs malformed input and returns nil
       local okJson, decoded = pcall(hs.json.decode, out or "")
       if okJson and type(decoded) == "table" then
         data = decoded
@@ -630,6 +652,7 @@ function obj:yabaiQuery(kind, force, done)
         self.yabaiCache[kind] = { at = hs.timer.secondsSinceEpoch(), data = decoded }
       else
         why = "unparseable " .. kind .. " list"
+        self.yabaiLastError = why
         self:warnOnce(
           "yabaijson",
           "could not parse `yabai --message query --%s` output; the yabai CLI may have changed shape",
@@ -642,7 +665,8 @@ function obj:yabaiQuery(kind, force, done)
     local waiters = self.yabaiPending[kind] or {}
     self.yabaiPending[kind] = nil
     for _, cb in ipairs(waiters) do
-      pcall(cb, data, why)
+      local okCb, cbErr = pcall(cb, data, why)
+      if not okCb then self.logger.ef("acting on yabai's %s list failed: %s", kind, tostring(cbErr)) end
     end
   end)
 end
@@ -698,7 +722,7 @@ function obj:yabaiSpaceIndex(spaceId, done)
   end)
 end
 
--- `ok` means only that yabai accepted the command: the scripting addition can be present, exit zero and do nothing, so the caller verifies arrival
+-- `ok` means only that yabai accepted the command, so the caller verifies arrival
 function obj:yabaiMove(winId, target, done)
   self:yabaiSpaceIndex(target, function(index, err)
     if not index then return done(false, err) end
@@ -721,7 +745,11 @@ end
 -- Only for windows with no hs.window, and only where arrival has already been verified
 function obj:yabaiFocus(winId)
   self:yabaiRun({ "--message", "window", fmtId(winId), "--focus" }, function(ok, _, err)
-    if not ok then self.logger.f("yabai could not focus window %s (%s)", tostring(winId), tostring(err)) end
+    if ok then return end
+    self.logger.f("yabai could not focus window %s (%s)", tostring(winId), tostring(err))
+    -- On this Space by now, so Accessibility can see it
+    local win = hs.window.get(winId)
+    if win then win:focus() end
   end)
 end
 
@@ -805,10 +833,8 @@ end
 -- The windows yabai sees that Accessibility did not hand us. Most are recovered as real hs.window objects; the rest are marked yabaiOnly, since yabai moves by id. The rejections mirror classify() rather than calling it, which would discard the very windows worth having
 function obj:yabaiEntries(current, model, seen)
   local out = {}
-  local spaces, windows = self:yabaiSnapshot()
-  if not (spaces and windows) then return out end
-
-  local _, indexToId = yabaiSpaceMaps(spaces)
+  local _, windows = self:yabaiSnapshot()
+  if not windows then return out end
 
   -- Memoised per pass, so an application with eight windows out there costs one AX query
   local apps = {}
@@ -847,8 +873,9 @@ function obj:yabaiEntries(current, model, seen)
       and not w["is-hidden"]
       and (self.includeMinimized or not w["is-minimized"])
     then
-      local spaceId = type(w.space) == "number" and indexToId[math.floor(w.space)] or nil
-      if spaceId and spaceId ~= current and model.types[spaceId] ~= "fullscreen" then
+      -- Asked of the window server, since the snapshot is as old as the last list: a closed window has no Space left
+      local spaceId = firstMovableSpace(self:spacesFor(id), model.types)
+      if spaceId and spaceId ~= current then
         seen[id] = true
 
         local app = appFor(w.pid)
@@ -892,13 +919,13 @@ end
 ---  * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys
 ---
 --- Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.
---- The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current; the menubar menu can be up to `SummonWindow.yabaiCacheSeconds` behind.
+--- The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.
 --- The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.
 function obj:candidates(opts)
   local current = self:currentSpace()
   if not current then return {} end
 
-  local model = self:spaceModel()
+  local model = self:spaceModel(true)
   local entries = {}
   -- Built in locals and published together, since an open chooser holds winIds that resolve only through these tables, and any rebuild would empty them under the rows on screen
   local byId = {}
@@ -951,12 +978,11 @@ function obj:choiceList()
   local entries = self:candidates()
 
   if #entries == 0 then
-    -- valid = false keeps the row from dismissing the chooser when it is selected
+    -- No winId, so picking the row only closes the chooser
     return {
       {
         text = "No windows on other Spaces",
         subText = "Everything is already here - or run SummonWindow:diagnose() in the Console",
-        valid = false,
       },
     }
   end
@@ -1178,7 +1204,7 @@ end
 
 -- A window can only be picked up on the visible Space, so this walks there, takes hold, and walks back carrying it. Both legs use the keyboard shortcut, since Mission Control eats mouse events
 function obj:dragToCurrentSpace(win, done)
-  local T = self.dragTiming
+  local T = setmetatable(self.dragTiming, dragDefaults)
 
   if self.dragJob then return done(false, "a drag is already in progress") end
   if hs.eventtap.isSecureInputEnabled() then
@@ -1215,12 +1241,12 @@ function obj:dragToCurrentSpace(win, done)
     watchdog = nil,
     timer = nil,
     dragSign = 1,
+    failed = nil,
   }
-  self.dragJob = job
+  local walk
 
   local function finish(ok, err)
     if job.finished then return end
-    job.finished = true
 
     -- Release first, before anything that could itself fail
     if job.holding then
@@ -1228,22 +1254,35 @@ function obj:dragToCurrentSpace(win, done)
       job.holding = false
     end
     releaseCtrl(job)
-    if job.watchdog then pcall(function()
-      job.watchdog:stop()
-    end) end
     if job.timer then pcall(function()
       job.timer:stop()
     end) end
+
+    -- The first failure walks home empty-handed before it reports; a second one, on that walk, ends it where it is
+    local at = not ok and not job.failed and hs.fnutils.indexOf(order, self:currentSpace())
+    job.failed = job.failed or err
+    if at and at ~= iHere then
+      local path, dir = pathBetween(order, at, iHere)
+      return walk(path, dir, 1, function()
+        finish(false)
+      end)
+    end
+
+    job.finished = true
+    if job.watchdog then pcall(function()
+      job.watchdog:stop()
+    end) end
     self.dragJob = nil
 
-    hs.timer.doAfter(T.postRelease, function()
+    -- Every step lives in job.timer: a garbage collection cancels a timer that nothing refers to
+    job.timer = hs.timer.doAfter(T.postRelease, function()
       -- Undo the arming nudges: the alternating sign should cancel them, but an app that snapped the window mid-drag will have moved it anyway
       if job.frame then
         local okVis, visible = pcall(win.isVisible, win)
         if okVis and visible then pcall(win.setFrame, win, job.frame) end
       end
       pcall(hs.mouse.absolutePosition, job.cursor)
-      done(ok, err)
+      done(ok, job.failed)
     end)
   end
 
@@ -1258,7 +1297,9 @@ function obj:dragToCurrentSpace(win, done)
 
   local hops = #outPath + #backPath
   job.watchdog = hs.timer.doAfter(2.0 + (T.hopTimeout + 0.3) * hops, function()
-    finish(false, "the drag stalled and was abandoned")
+    -- Marked failed first, so finish() starts no walk that nothing would be left to rescue
+    job.failed = job.failed or "the drag stalled and was abandoned"
+    finish(false)
   end)
 
   -- One hop, gated on arriving somewhere known: the window server drops Space-switch input while a switch animates, so a burst of N presses yields one or two hops with no way to tell which
@@ -1279,13 +1320,13 @@ function obj:dragToCurrentSpace(win, done)
             string.format("Space switch timed out (wanted %s, still on %s)", tostring(expectId), tostring(cur))
           )
         end
-        hs.timer.doAfter(T.hopSettle, step(onOk))
+        job.timer = hs.timer.doAfter(T.hopSettle, step(onOk))
       end, T.hopPoll)
     end)
   end
 
   -- Each landing gets a fresh drag event so the gesture cannot lapse, with an alternating sign so the nudges cancel out
-  local function walk(path, dir, i, onDone)
+  function walk(path, dir, i, onDone)
     if i > #path then return onDone() end
     hop(dir, path[i], function()
       if job.holding and job.grab then
@@ -1297,7 +1338,7 @@ function obj:dragToCurrentSpace(win, done)
   end
 
   local function release()
-    hs.timer.doAfter(
+    job.timer = hs.timer.doAfter(
       T.preRelease,
       step(function()
         mouseUp(hs.mouse.absolutePosition())
@@ -1312,7 +1353,7 @@ function obj:dragToCurrentSpace(win, done)
     pcall(win.raise, win)
     pcall(win.focus, win)
 
-    hs.timer.doAfter(
+    job.timer = hs.timer.doAfter(
       T.raiseSettle,
       step(function()
         -- Raising matters: if another window overlaps the grab point we would seize that one
@@ -1323,18 +1364,24 @@ function obj:dragToCurrentSpace(win, done)
         job.frame = win:frame()
 
         placeCursor(pt)
-        hs.timer.doAfter(
+        job.timer = hs.timer.doAfter(
           T.warpSettle,
           step(function()
+            -- An always-on-top window of another app takes the press and travels instead; our own overlays let it through
+            local hit = hs.axuielement.systemElementAtPosition(pt)
+            local pid = hit and hit:pid()
+            if pid and pid ~= win:pid() and pid ~= hs.processInfo.processID then
+              return finish(false, "another window covers its titlebar")
+            end
             mouseDown(pt)
             job.holding = true -- set the instant the button goes down, so every exit releases
 
-            hs.timer.doAfter(
+            job.timer = hs.timer.doAfter(
               T.downToDrag,
               step(function()
                 mouseDrag(pt, 1)
                 job.dragSign = -1
-                hs.timer.doAfter(
+                job.timer = hs.timer.doAfter(
                   T.dragToHop,
                   step(function()
                     walk(backPath, backDir, 1, release)
@@ -1355,7 +1402,13 @@ function obj:dragToCurrentSpace(win, done)
     outDir,
     #backPath
   )
-  walk(outPath, outDir, 1, grabAndReturn)
+  self.dragJob = job
+  step(function()
+    -- ctrl+arrow switches the display under the pointer
+    local scr = win:screen()
+    if hs.mouse.getCurrentScreen() ~= scr then placeCursor(scr:fullFrame().center) end
+    walk(outPath, outDir, 1, grabAndReturn)
+  end)()
 end
 
 -- Spoon API
@@ -1396,6 +1449,8 @@ function obj:start()
   self.windowFilter = hs.window.filter.new()
   self.windowFilter:setCurrentSpace(nil)
   self.windowFilter:rejectApp("Hammerspoon")
+  -- An idle filter forgets every Space it has seen unless some other filter happens to be active
+  self.windowFilter:resume()
 
   -- Deliberately NOT forceRefreshOnSpaceChange: it is global, and would tax the filters FocusBorder and PinnedWindows keep alive on every Space change
 
@@ -1461,6 +1516,7 @@ function obj:stop()
   -- First, before any handle is dropped: a drag holds a mouse button whose release timers are about to become unreachable, and a yabai command would answer into a half-torn-down Spoon
   self:abortDrag()
   self:abortYabai()
+  self.epoch = self.epoch + 1
   self.pendingGoto = nil
 
   if self.menubarItem then
@@ -1474,7 +1530,8 @@ function obj:stop()
     self.chooser = nil
   end
 
-  -- No unsubscribe: this Spoon only queries the filter, and the global watcher is refcounted, so the other Spoons' filters are unaffected
+  -- hs.window.filter itself holds an active filter; the global watcher is refcounted, so the other Spoons' filters are unaffected
+  if self.windowFilter then self.windowFilter:pause() end
   self.windowFilter = nil
 
   self.byId = {}
@@ -1538,7 +1595,8 @@ function obj:show()
     -- Static table, so the list rebuilds on open; a callback caches until refreshChoicesCallback()
     chooser:choices(self:choiceList())
     chooser:query("")
-    chooser:show()
+    -- show() on an open chooser would record the window to focus again twice and clear it only once
+    if not chooser:isVisible() then chooser:show() end
   end)
   return self
 end
@@ -1582,6 +1640,8 @@ function obj:confirmArrival(win, winId, target, timeout, done)
   self:yabaiSpaceIndex(target, function(index)
     if not index then return done(false) end
     local deadline = hs.timer.secondsSinceEpoch() + (timeout or 0.6)
+    -- Held here because a garbage collection cancels a timer that nothing refers to
+    local timer
     local function poll()
       self:yabaiRun({ "--message", "query", "--windows", "--window", fmtId(winId) }, function(ok, out)
         local landed = false
@@ -1590,7 +1650,7 @@ function obj:confirmArrival(win, winId, target, timeout, done)
           landed = okJson and type(w) == "table" and type(w.space) == "number" and math.floor(w.space) == index
         end
         if landed or hs.timer.secondsSinceEpoch() > deadline then return done(landed) end
-        hs.timer.doAfter(0.15, poll)
+        timer = hs.timer.doAfter(0.15, poll)
       end)
     end
     poll()
@@ -1618,8 +1678,8 @@ local ENGINES = {
     onNoArrival = function(self)
       self:warnOnce(
         "yabaisilent",
-        "yabai accepted the move but the window did not arrive. Its scripting addition is "
-          .. "probably not loaded for this macOS build -- try `sudo yabai --load-sa`. "
+        "yabai accepted the move but the window did not arrive. Update yabai: before 7.1.25 "
+          .. "this needs its scripting addition, loaded with `sudo yabai --load-sa`. "
           .. "Falling back to the other rungs."
       )
     end,
@@ -1636,7 +1696,7 @@ local ENGINES = {
       return 0.35
     end,
     run = function(self, win, winId, target, done)
-      local ok, _, err = pcall(hs.spaces.moveWindowToSpace, win, target)
+      local ok, err = pcall(hs.spaces.moveWindowToSpace, win, target)
       if not ok then self:warnOnce("movecall", "moveWindowToSpace threw: %s", tostring(err)) end
       -- Reported as issued whatever it returned: the value carries no information, so confirmArrival is the only thing entitled to an opinion
       done(true, nil)
@@ -1650,7 +1710,7 @@ local ENGINES = {
     end,
   },
   {
-    -- Last, always: it borrows the pointer and takes the better part of a second, but it is the only rung needing neither a private API nor a disabled SIP, so on a stock machine it does all the work
+    -- Last, always: it borrows the pointer and takes the better part of a second, but it is the only rung that works without yabai on macOS 15 and newer
     name = "drag",
     available = function(self, win)
       if not win then return false, "no window object; only yabai can move this one" end
@@ -1660,8 +1720,9 @@ local ENGINES = {
     verify = function(self)
       return self.dragTiming.verifyTimeout
     end,
-    -- target is ignored: a drag can only land on the Space you are looking at, which is this one
+    -- A drag can only land on the Space you are looking at, so it is no use once you have left the target
     run = function(self, win, winId, target, done)
+      if self:currentSpace() ~= target then return done(false, "you left the Space it was summoned to") end
       self:dragToCurrentSpace(win, done)
     end,
   },
@@ -1696,23 +1757,20 @@ function obj:summonById(winId)
     return self
   end
 
-  -- Straight off the entry, which is in hand by here; the name comes from the list rather than the window because a failure message must name one we may no longer be able to inspect
-  local label, appName = entry.label, entry.appName
-  -- Asked fresh when possible, since the window may have moved since the list was built
-  local sourceSpace = entry.spaceId
-  if win then
-    local spaces = self:spacesFor(win)
-    sourceSpace = firstMovableSpace(spaces, self:spaceModel().types) or sourceSpace
-  end
-
   -- Arriving is the only definition of success, and focus() is deliberately unreachable from any failure path: focusing a window that never moved is the yank this Spoon exists to avoid
   local function arrived(engine)
     self:clearPendingGoto()
-    if self.focusAfterMove then
+    -- Otherwise the move is invisible: it arrives still in the Dock, with nothing to show
+    if win then
+      local okMin, minimized = pcall(win.isMinimized, win)
+      if okMin and minimized then pcall(win.unminimize, win) end
+    elseif entry.minimized then
+      -- Unlike --space, --deminimize takes its window after the flag
+      self:yabaiRun({ "-m", "window", "--deminimize", fmtId(winId) }, function() end)
+    end
+    -- Focusing pulls you to the window's Space, so not once you have left it
+    if self.focusAfterMove and self:currentSpace() == target then
       if win then
-        -- Otherwise the move is invisible: it arrives still in the Dock, with nothing to show
-        local okMin, minimized = pcall(win.isMinimized, win)
-        if okMin and minimized then pcall(win.unminimize, win) end
         pcall(win.focus, win)
         pcall(win.raise, win)
       else
@@ -1726,18 +1784,21 @@ function obj:summonById(winId)
   -- The log gets the whole ladder's reasoning; three semicolon-joined clauses do not fit an alert
   local function gaveUp(why, detail)
     self.logger.wf("could not summon window %s: %s", tostring(winId), tostring(detail or why))
-    if sourceSpace then
-      self:offerGoto(sourceSpace, label)
-      hs.alert.show(string.format("SummonWindow: could not move %s - press again to go to %s", appName, label), 3)
-    else
-      hs.alert.show("SummonWindow: could not move that window - " .. tostring(why), 3)
-    end
+    -- Asked fresh when possible, since the window may have moved since the list was built or been dropped on the way home
+    local model = self:spaceModel()
+    local spaceId = win and firstMovableSpace(self:spacesFor(win), model.types) or entry.spaceId
+    local label = spaceId ~= entry.spaceId and model.labels[spaceId] or entry.label
+    self:offerGoto(win, winId, spaceId, label)
+    -- The name comes from the list rather than the window because a failure message must name one we may no longer be able to inspect
+    hs.alert.show(string.format("SummonWindow: could not move %s - press again to go to %s", entry.appName, label), 3)
   end
 
   -- Off, absent, inapplicable, refusing and silently doing nothing all lead to the next rung. A recursion over ENGINES, so the nesting stays one level deep however many rungs there are
   local reasons = {}
+  local epoch = self.epoch
 
   local function attempt(i)
+    if self.epoch ~= epoch then return end
     local engine = ENGINES[i]
     if not engine then return gaveUp(reasons[#reasons] or "no method available", table.concat(reasons, "; ")) end
 
@@ -1774,8 +1835,8 @@ function obj:summonById(winId)
   return self
 end
 
-function obj:offerGoto(spaceId, label)
-  self.pendingGoto = { spaceId = spaceId, label = label, at = hs.timer.secondsSinceEpoch() }
+function obj:offerGoto(win, winId, spaceId, label)
+  self.pendingGoto = { win = win, winId = winId, spaceId = spaceId, label = label, at = hs.timer.secondsSinceEpoch() }
 end
 
 function obj:clearPendingGoto()
@@ -1789,7 +1850,18 @@ function obj:takePendingGoto()
   self.pendingGoto = nil
   if hs.timer.secondsSinceEpoch() - pending.at > self.gotoGraceSeconds then return false end
   self.logger.f("going to space %s instead of summoning", tostring(pending.spaceId))
-  pcall(hs.spaces.gotoSpace, pending.spaceId)
+  -- Focusing a window follows it to its Space, where hs.spaces.gotoSpace() looks for Mission Control in the Dock, which macOS 27 moved it out of
+  if pending.win then
+    pcall(pending.win.raise, pending.win)
+    pcall(pending.win.focus, pending.win)
+  else
+    self:yabaiFocus(pending.winId)
+  end
+  pending.timer = hs.timer.doAfter(1.5, function()
+    if self:currentSpace() == pending.spaceId then return end
+    self.logger.wf("focusing window %s did not reach space %s", tostring(pending.winId), tostring(pending.spaceId))
+    hs.alert.show("SummonWindow: could not go to " .. pending.label)
+  end)
   return true
 end
 
@@ -1829,7 +1901,7 @@ function obj:diagnose()
   end
 
   local current = self:currentSpace()
-  local model = self:spaceModel()
+  local model = self:spaceModel(true)
   -- Not reported as a plain "moveWindowToSpace=true": it exists on every build, and what matters is whether it does anything, which on macOS 15+ it does not
   local major = tonumber((hs.host.operatingSystemVersionString() or ""):match("(%d+)%.")) or 0
   say(
@@ -2020,7 +2092,8 @@ end
 ---
 --- `yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that.
 function obj:status()
-  local busy = 0
+  local busy, offer = 0, self.pendingGoto
+  if offer and hs.timer.secondsSinceEpoch() - offer.at > self.gotoGraceSeconds then offer = nil end
   for job in pairs(self.yabaiTasks) do
     if not job.settled then busy = busy + 1 end
   end
@@ -2033,7 +2106,7 @@ function obj:status()
     dragging = self.dragJob ~= nil,
     yabai = self:yabaiBinary() or false,
     yabaiBusy = busy,
-    pendingGoto = self.pendingGoto and self.pendingGoto.label or nil,
+    pendingGoto = offer and offer.label or nil,
   }
 end
 
