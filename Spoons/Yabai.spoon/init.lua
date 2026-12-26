@@ -594,6 +594,10 @@ function obj:assembleSpaces()
     end
   end
 
+  -- hs.screen can list displays in another order, and markBlocked() numbers desktops in list order
+  table.sort(entries, function(a, b)
+    return (a.index or 0) < (b.index or 0)
+  end)
   markBlocked(entries)
   return entries
 end
