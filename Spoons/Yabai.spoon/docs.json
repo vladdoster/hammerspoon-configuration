@@ -10,15 +10,17 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\n`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
         "name": "listSpaces",
         "notes": [],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
+          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
           ""
         ],
         "returns": [
           " * The Yabai object",
+          "",
+          "`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
           "",
           "Asynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show."
         ],
@@ -146,7 +148,7 @@
       {
         "def": "Yabai:moveSpaceToPosition(id, position) -> self",
         "desc": "Moves a Space to another Mission Control position on the display it is already on.",
-        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. A yabai error about the addition also marks it as unusable. In both cases this method fails at once. The panel greys the verb.",
+        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb.",
         "name": "moveSpaceToPosition",
         "notes": [],
         "parameters": [
@@ -159,7 +161,7 @@
           "",
           "yabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.",
           "",
-          "System Integrity Protection blocks the scripting addition. A yabai error about the addition also marks it as unusable. In both cases this method fails at once. The panel greys the verb."
+          "System Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb."
         ],
         "signature": "Yabai:moveSpaceToPosition(id, position) -> self",
         "stripped_doc": [
@@ -284,7 +286,7 @@
       {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
-        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape, Delete and the `← Back` row all call, in either front end. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
+        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
         "name": "back",
         "notes": [],
         "parameters": [
@@ -294,7 +296,7 @@
         "returns": [
           " * The Yabai object",
           "",
-          "What Escape, Delete and the `← Back` row all call, in either front end. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
+          "What Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
         ],
         "signature": "Yabai:back() -> self",
         "stripped_doc": [
@@ -482,7 +484,7 @@
       {
         "def": "Yabai:keymap() -> table",
         "desc": "Reports the keys the level currently on the panel answers to.",
-        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
+        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
         "name": "keymap",
         "notes": [],
         "parameters": [
@@ -490,7 +492,7 @@
           ""
         ],
         "returns": [
-          " * A table mapping each live key to the row it would choose, empty outside the modal",
+          " * A table mapping each live key to the text of the row it would choose, empty outside the modal",
           "",
           "For prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen."
         ],
@@ -669,7 +671,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -678,7 +680,7 @@
         "stripped_doc": [
           "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
           "",
-          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress.",
+          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
           "Scoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt."
         ],
@@ -687,7 +689,7 @@
       {
         "def": "Yabai.countFloating",
         "desc": "Whether floating windows count towards a Space's total. Defaults to `false`.",
-        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows for free, since a sticky window is always floating, and a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space.",
+        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included.",
         "name": "countFloating",
         "notes": [],
         "parameters": [],
@@ -696,9 +698,9 @@
         "stripped_doc": [
           "Whether floating windows count towards a Space's total. Defaults to `false`.",
           "",
-          "False matches what yabai calls a managed window. It also excludes sticky windows for free, since a sticky window is always floating, and a sticky window is on every Space rather than the one being counted.",
+          "False matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.",
           "",
-          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space."
+          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included."
         ],
         "type": "Variable"
       },
@@ -859,7 +861,7 @@
       {
         "def": "Yabai.panelStyle",
         "desc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.",
-        "doc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.\n\nRead at draw time, so a change from the Console shows up on the next level.",
+        "doc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.\n\nRead at draw time, so a change from the Console shows up on the next level. Keys left out keep their defaults.",
         "name": "panelStyle",
         "notes": [],
         "parameters": [],
@@ -868,7 +870,7 @@
         "stripped_doc": [
           "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.",
           "",
-          "Read at draw time, so a change from the Console shows up on the next level."
+          "Read at draw time, so a change from the Console shows up on the next level. Keys left out keep their defaults."
         ],
         "type": "Variable"
       }
@@ -907,7 +909,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -916,7 +918,7 @@
         "stripped_doc": [
           "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
           "",
-          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress.",
+          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
           "Scoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt."
         ],
@@ -925,7 +927,7 @@
       {
         "def": "Yabai.countFloating",
         "desc": "Whether floating windows count towards a Space's total. Defaults to `false`.",
-        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows for free, since a sticky window is always floating, and a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space.",
+        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included.",
         "name": "countFloating",
         "notes": [],
         "parameters": [],
@@ -934,9 +936,9 @@
         "stripped_doc": [
           "Whether floating windows count towards a Space's total. Defaults to `false`.",
           "",
-          "False matches what yabai calls a managed window. It also excludes sticky windows for free, since a sticky window is always floating, and a sticky window is on every Space rather than the one being counted.",
+          "False matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.",
           "",
-          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space."
+          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included."
         ],
         "type": "Variable"
       },
@@ -1035,7 +1037,7 @@
       {
         "def": "Yabai.panelStyle",
         "desc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.",
-        "doc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.\n\nRead at draw time, so a change from the Console shows up on the next level.",
+        "doc": "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.\n\nRead at draw time, so a change from the Console shows up on the next level. Keys left out keep their defaults.",
         "name": "panelStyle",
         "notes": [],
         "parameters": [],
@@ -1044,7 +1046,7 @@
         "stripped_doc": [
           "Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.",
           "",
-          "Read at draw time, so a change from the Console shows up on the next level."
+          "Read at draw time, so a change from the Console shows up on the next level. Keys left out keep their defaults."
         ],
         "type": "Variable"
       },
@@ -1181,7 +1183,7 @@
       {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
-        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape, Delete and the `← Back` row all call, in either front end. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
+        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
         "name": "back",
         "notes": [],
         "parameters": [
@@ -1191,7 +1193,7 @@
         "returns": [
           " * The Yabai object",
           "",
-          "What Escape, Delete and the `← Back` row all call, in either front end. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
+          "What Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
         ],
         "signature": "Yabai:back() -> self",
         "stripped_doc": [
@@ -1406,7 +1408,7 @@
       {
         "def": "Yabai:keymap() -> table",
         "desc": "Reports the keys the level currently on the panel answers to.",
-        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
+        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
         "name": "keymap",
         "notes": [],
         "parameters": [
@@ -1414,7 +1416,7 @@
           ""
         ],
         "returns": [
-          " * A table mapping each live key to the row it would choose, empty outside the modal",
+          " * A table mapping each live key to the text of the row it would choose, empty outside the modal",
           "",
           "For prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen."
         ],
@@ -1450,15 +1452,17 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\n`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
         "name": "listSpaces",
         "notes": [],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
+          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
           ""
         ],
         "returns": [
           " * The Yabai object",
+          "",
+          "`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
           "",
           "Asynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show."
         ],
@@ -1519,7 +1523,7 @@
       {
         "def": "Yabai:moveSpaceToPosition(id, position) -> self",
         "desc": "Moves a Space to another Mission Control position on the display it is already on.",
-        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. A yabai error about the addition also marks it as unusable. In both cases this method fails at once. The panel greys the verb.",
+        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb.",
         "name": "moveSpaceToPosition",
         "notes": [],
         "parameters": [
@@ -1532,7 +1536,7 @@
           "",
           "yabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.",
           "",
-          "System Integrity Protection blocks the scripting addition. A yabai error about the addition also marks it as unusable. In both cases this method fails at once. The panel greys the verb."
+          "System Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb."
         ],
         "signature": "Yabai:moveSpaceToPosition(id, position) -> self",
         "stripped_doc": [

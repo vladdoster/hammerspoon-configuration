@@ -73,7 +73,7 @@ obj.menubarTitle = "⊞"
 --- Variable
 --- Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.
 ---
---- An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress.
+--- An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.
 ---
 --- Scoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.
 obj.confirmWhenWindows = true
@@ -82,9 +82,9 @@ obj.confirmWhenWindows = true
 --- Variable
 --- Whether floating windows count towards a Space's total. Defaults to `false`.
 ---
---- False matches what yabai calls a managed window. It also excludes sticky windows for free, since a sticky window is always floating, and a sticky window is on every Space rather than the one being counted.
+--- False matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.
 ---
---- Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space.
+--- Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included.
 obj.countFloating = false
 
 --- Yabai.showMinimized
@@ -155,7 +155,7 @@ obj.panelRows = 12
 --- Variable
 --- Appearance of the panel, shaped like `hs.alert.defaultStyle` so it sits alongside the alerts the verbs report through.
 ---
---- Read at draw time, so a change from the Console shows up on the next level.
+--- Read at draw time, so a change from the Console shows up on the next level. Keys left out keep their defaults.
 obj.panelStyle = {
   strokeWidth = 2,
   strokeColor = { white = 1, alpha = 0.3 },
@@ -177,15 +177,18 @@ obj.panelStyle = {
   columnGap = 28,
   bottomMargin = 60,
   fadeInDuration = 0.1,
-  -- Zero on purpose, as VolumeControl explains: hs.canvas:hide(duration) schedules an orderOut for when
-  -- its animation finishes and nothing cancels it, so a panel put back up mid-fade is yanked off again
+  -- Zero on purpose: hide(seconds) orders out once its fade ends and nothing cancels that, even for a new panel
   fadeOutDuration = 0,
 }
+
+-- Lets a config name only the keys it changes
+local panelDefaults = { __index = obj.panelStyle }
 
 -- Internal state
 
 -- Fields rather than locals in start(): userdata whose __gc would tear down the real resource
 obj.chooser = nil
+obj.chooserKeys = nil
 obj.menubarItem = nil
 obj.spaceWatcher = nil
 obj.hotkeys = {}
@@ -198,6 +201,7 @@ obj.sipTask = nil
 obj.skipYabaiFocus = false -- true after a silent failure of yabai focus
 obj.yabaiTasks = {}
 obj.byId = {} -- last listed Space model, keyed on the stable Space id
+obj.listedWindows = {} -- hs.window objects by id, for windows hs.window.get() cannot see from this Space
 obj.flow = nil -- nil at the verb list, otherwise { verb = <VERBS entry>, step, picks = {}, trail = {} }
 obj.flowTimer = nil
 obj.pollTimers = {}
@@ -240,7 +244,31 @@ local function indexHint(n)
 end
 
 local function spaceName(entry)
-  return entry.label or string.format("Desktop %d", entry.index)
+  return entry.label or (entry.number and string.format("Desktop %d", entry.number)) or "Fullscreen Space"
+end
+
+-- yabai's own numbering: the window server's order of every Space, fullscreen ones included, and of every display
+local function yabaiNumbers()
+  local spaces, displays, n = {}, {}, 0
+  for i, d in ipairs(hs.spaces.data_managedDisplaySpaces() or {}) do
+    displays[d["Display Identifier"]] = i
+    for _, s in ipairs(d.Spaces) do
+      n = n + 1
+      spaces[s.ManagedSpaceID] = n
+    end
+  end
+  -- One entry called "Main" stands for every display while they share Spaces
+  for i, screen in ipairs(hs.screen.allScreens()) do
+    local uuid = screen:getUUID()
+    if uuid then displays[uuid] = displays[uuid] or i end
+  end
+  return spaces, displays
+end
+
+-- Every surface on the Space, wallpaper included, which is all hs.spaces can count
+local function surfaceCount(id)
+  local ok, wins = pcall(hs.spaces.windowsForSpace, id)
+  return ok and type(wins) == "table" and #wins or 0
 end
 
 -- attributes() follows symlinks, which is wanted: /opt/homebrew/bin/yabai links into the Cellar
@@ -325,10 +353,11 @@ function obj:yabaiRun(args, done)
   local bin = self:yabaiBinary()
   if not bin then return done(false, nil, "not installed") end
 
-  local job = { task = nil, timer = nil, settled = false }
+  -- hs.task reads its pipe only after exit, and yabai cannot exit once the pipe is full (64 KB, about 85 windows), so the answer goes to a file
+  local job = { task = nil, timer = nil, settled = false, path = os.tmpname() }
   self.yabaiTasks[job] = true
 
-  local function finish(ok, out, err)
+  local function finish(ok, out, err, timedOut)
     if job.settled then return end
     job.settled = true
     if job.timer then pcall(function()
@@ -337,21 +366,21 @@ function obj:yabaiRun(args, done)
     if job.task then pcall(function()
       if job.task:isRunning() then job.task:terminate() end
     end) end
+    os.remove(job.path)
     self.yabaiTasks[job] = nil
-    done(ok, out, err)
+    done(ok, out, err, timedOut)
   end
 
-  -- Handed to execve verbatim with no shell in between, so nothing needs quoting or escaping
-  local okNew, made = pcall(hs.task.new, bin, function(code, out, err)
+  -- exec keeps the pid, so terminate() reaches yabai; as positional parameters, nothing needs quoting or escaping
+  local okNew, made = pcall(hs.task.new, "/bin/sh", function(code, _, err)
     if job.settled then return end
+    local file = io.open(job.path, "rb")
+    local out = file and file:read("a")
+    if file then file:close() end
     if code == 0 then
       -- Success of a space command other than --focus proves a loaded addition
       if args[2] == "space" and args[3] ~= "--focus" then self.scriptingAdditionProblem = nil end
       return finish(true, out, nil)
-    end
-    -- yabai puts the text "scripting-addition" in each error from the addition
-    if type(err) == "string" and err:find("scripting-addition", 1, true) then
-      self.scriptingAdditionProblem = self.scriptingAdditionProblem or "yabai reports it as not loaded"
     end
     finish(
       false,
@@ -362,7 +391,7 @@ function obj:yabaiRun(args, done)
         (type(err) == "string" and err ~= "") and (": " .. err:gsub("%s+$", "")) or ""
       )
     )
-  end, args)
+  end, { "-c", 'exec "$@" >"$0"', job.path, bin, table.unpack(args) })
 
   if not okNew or not made then return finish(false, nil, "could not create the task (" .. tostring(made) .. ")") end
   -- Assigned before start(), so the completion callback can always find the task to reap
@@ -374,7 +403,7 @@ function obj:yabaiRun(args, done)
   -- Guarded: a process that exits instantly settles the job before we reach here
   if not job.settled then
     job.timer = hs.timer.doAfter(self.yabaiTimeout, function()
-      finish(false, nil, string.format("no answer within %ss", tostring(self.yabaiTimeout)))
+      finish(false, nil, string.format("no answer within %ss", tostring(self.yabaiTimeout)), true)
     end)
   end
 end
@@ -407,7 +436,7 @@ function obj:yabaiQuery(kind, done)
       )
       return done(nil, tostring(err))
     end
-    -- decode() raises on malformed input rather than returning nil
+    -- decode() logs malformed input and returns nil
     local okJson, decoded = pcall(hs.json.decode, out or "")
     if not okJson or type(decoded) ~= "table" then
       self:warnOnce(
@@ -418,7 +447,7 @@ function obj:yabaiQuery(kind, done)
       return done(nil, "unparseable " .. kind .. " list")
     end
 
-    self.logger.df("query --%s returned %s", kind, hs.inspect(decoded))
+    self.logger.df("query --%s returned %d rows", kind, #decoded)
     done(decoded, nil)
   end)
 end
@@ -480,13 +509,22 @@ local function entryFor(id, index, label, screenName, count, isActive, isFullscr
 end
 
 -- macOS refuses the active Space and the last ordinary Space on a screen, so refuse them here too rather than letting the user pick one and watch it fail
-local function markBlocked(entries, perScreenUserCount)
+local function markBlocked(entries)
+  -- Mission Control numbers ordinary desktops only, and carries on from one display to the next
+  local number, perDisplay = 0, {}
+  for _, e in ipairs(entries) do
+    if not e.isFullscreen then
+      number = number + 1
+      e.number = number
+      perDisplay[e.displayIndex or 0] = (perDisplay[e.displayIndex or 0] or 0) + 1
+    end
+  end
   for _, e in ipairs(entries) do
     if e.isFullscreen then
       e.blockedReason = "fullscreen app, close it instead"
     elseif e.isActive then
       e.blockedReason = "active Space, switch away first"
-    elseif (perScreenUserCount[e.screenName] or 0) < 2 then
+    elseif perDisplay[e.displayIndex or 0] < 2 then
       e.blockedReason = "only Space on this screen"
     end
   end
@@ -503,12 +541,12 @@ function obj:assembleYabai(spaces, windows, displays)
   local ownPid = hs.processInfo and hs.processInfo.processID
   local counts = {}
   for _, w in ipairs(windows or {}) do
-    local wanted = self.countFloating or not w["is-floating"]
+    local wanted = self.countFloating or not (w["is-floating"] or w["is-sticky"] or w["is-minimized"])
     -- Our own canvases come and go with focus, so a count that includes them changes while it is being read
     if wanted and w.pid ~= ownPid and type(w.space) == "number" then counts[w.space] = (counts[w.space] or 0) + 1 end
   end
 
-  local entries, perScreen = {}, {}
+  local entries = {}
   for _, s in ipairs(spaces or {}) do
     if type(s) == "table" and type(s.id) == "number" and type(s.index) == "number" then
       local screenName = displayNames[s.display] or UNKNOWN_SCREEN
@@ -518,52 +556,54 @@ function obj:assembleYabai(spaces, windows, displays)
         math.floor(s.index),
         label,
         screenName,
-        counts[s.index] or 0,
-        s["has-focus"] == true,
+        windows and (counts[s.index] or 0) or surfaceCount(math.floor(s.id)),
+        s["is-visible"] == true,
         s["is-native-fullscreen"] == true,
         type(s.display) == "number" and math.floor(s.display) or nil
       )
       entries[#entries + 1] = e
-      if not e.isFullscreen then perScreen[screenName] = (perScreen[screenName] or 0) + 1 end
     end
   end
 
-  markBlocked(entries, perScreen)
+  markBlocked(entries)
+  entries.fromYabai = true
   return entries
 end
 
 -- Fallback. Correct, but coarser: hs.spaces counts every window on a Space rather than the managed ones, so its totals read high next to yabai's
 function obj:assembleSpaces()
-  local ownPid = hs.processInfo and hs.processInfo.processID
-  local entries, perScreen = {}, {}
+  local indices, displays = yabaiNumbers()
+  local entries, seen = {}, {}
 
-  for screenIndex, screen in ipairs(hs.screen.allScreens()) do
+  for _, screen in ipairs(hs.screen.allScreens()) do
     local okU, uuid = pcall(screen.getUUID, screen)
     if okU and uuid then
       local screenName = (select(2, pcall(screen.name, screen))) or UNKNOWN_SCREEN
       local okL, list = pcall(hs.spaces.spacesForScreen, uuid)
       local active = select(2, pcall(hs.spaces.activeSpaceOnScreen, uuid))
       if okL and type(list) == "table" then
-        for i, id in ipairs(list) do
+        for _, id in ipairs(list) do
           local kind = select(2, pcall(hs.spaces.spaceType, id))
-          local okW, wins = pcall(hs.spaces.windowsForSpace, id)
-          local count = 0
-          for _, winId in ipairs((okW and wins) or {}) do
-            local w = hs.window.get(winId)
-            local okP, pid = pcall(function()
-              return w and w:pid()
-            end)
-            if not (okP and pid == ownPid) then count = count + 1 end
+          -- Every display reports the same list while they share Spaces. A leftover Dashboard Space has no type here, and Mission Control never shows it
+          if kind and not seen[id] then
+            seen[id] = true
+            entries[#entries + 1] = entryFor(
+              id,
+              indices[id],
+              nil,
+              screenName,
+              surfaceCount(id),
+              id == active,
+              kind == "fullscreen",
+              displays[uuid]
+            )
           end
-          local e = entryFor(id, i, nil, screenName, count, id == active, kind == "fullscreen", screenIndex)
-          entries[#entries + 1] = e
-          if not e.isFullscreen then perScreen[screenName] = (perScreen[screenName] or 0) + 1 end
         end
       end
     end
   end
 
-  markBlocked(entries, perScreen)
+  markBlocked(entries)
   return entries
 end
 
@@ -572,17 +612,23 @@ end
 --- Builds the current Space model and hands it to a callback.
 ---
 --- Parameters:
----  * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read
+---  * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read
 ---
 --- Returns:
 ---  * The Yabai object
+---
+--- `index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.
 ---
 --- Asynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.
 function obj:listSpaces(done)
   if not self:yabaiBinary() then
     local ok, entries = pcall(self.assembleSpaces, self)
-    if not ok then return done(nil, tostring(entries)) end
-    return done(entries, nil)
+    if ok then
+      done(entries, nil)
+    else
+      done(nil, tostring(entries))
+    end
+    return self
   end
 
   self:yabaiQuery("spaces", function(spaces, err)
@@ -594,9 +640,8 @@ function obj:listSpaces(done)
       end
       return done(entries, nil)
     end
-    self:yabaiQuery("windows", function(windows, err2)
-      if not windows then return done(nil, err2) end
-      -- Display names are cosmetic, so a failure here degrades the row rather than the operation
+    -- Window counts and display names are cosmetic, so a failure of either degrades the row rather than the operation
+    self:yabaiQuery("windows", function(windows)
       self:yabaiQuery("displays", function(displays)
         local ok, entries = pcall(self.assembleYabai, self, spaces, windows, displays)
         if not ok then return done(nil, tostring(entries)) end
@@ -621,9 +666,8 @@ end
 function obj:listDisplays(done)
   local uuidNames = screenNamesByUUID()
 
-  if not self:yabaiBinary() then
-    local entries = {}
-    -- hs.screen's own ordering stands in for yabai's display numbering, which is the same left-to-right order in practice
+  local function viaScreens()
+    local entries, _, displays = {}, yabaiNumbers()
     for i, screen in ipairs(hs.screen.allScreens()) do
       local okU, uuid = pcall(screen.getUUID, screen)
       local count = 0
@@ -632,18 +676,23 @@ function obj:listDisplays(done)
         if okL and type(list) == "table" then count = #list end
       end
       entries[i] = {
-        index = i,
+        index = okU and displays[uuid] or i,
         name = (okU and uuidNames[uuid]) or UNKNOWN_SCREEN,
         spaceCount = count,
         isActive = screen == hs.screen.mainScreen(),
         screen = screen,
       }
     end
-    return done(entries, nil)
+    done(entries, nil)
   end
 
-  self:yabaiQuery("displays", function(displays, err)
-    if not displays then return done(nil, err) end
+  if not self:yabaiBinary() then
+    viaScreens()
+    return self
+  end
+
+  self:yabaiQuery("displays", function(displays)
+    if not displays then return viaScreens() end
     local screens = screensByDisplayIndex(displays)
     local entries = {}
     for _, d in ipairs(displays) do
@@ -679,62 +728,62 @@ end
 function obj:listWindows(done)
   local ownPid = hs.processInfo and hs.processInfo.processID
 
-  if not self:yabaiBinary() then
-    -- Spaces first here too, so a fallback row reads "Desktop 2" like every other row rather than a raw Space id
-    return self:listSpaces(function(spaces, err)
-      if not spaces then return done(nil, err) end
-      local byId = {}
-      for _, s in ipairs(spaces) do
-        byId[s.id] = s
-      end
+  local function viaFilter(spaces)
+    local byId = {}
+    for _, s in ipairs(spaces) do
+      byId[s.id] = s
+    end
 
-      -- One bulk read instead of win:application() per window: that call logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a per-window lookup is both noisy and unreliable
-      local names = {}
-      for _, app in ipairs(hs.application.runningApplications()) do
-        local okP, pid = pcall(app.pid, app)
-        local okN, name = pcall(app.name, app)
-        if okP and pid then names[pid] = (okN and name) or "Unknown" end
-      end
+    -- One bulk read instead of win:application() per window: that call logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a per-window lookup is both noisy and unreliable
+    local names = {}
+    for _, app in ipairs(hs.application.runningApplications()) do
+      local okP, pid = pcall(app.pid, app)
+      local okN, name = pcall(app.name, app)
+      if okP and pid then names[pid] = (okN and name) or "Unknown" end
+    end
 
-      -- setDefaultFilter{} is load-bearing: a stock filter is visible=true and so never reports a minimized window. setCurrentSpace(nil) is what widens it past the Space we happen to be standing on
-      local okF, filter = pcall(hs.window.filter.new)
-      if not okF or not filter then return done(nil, "could not build a window filter") end
-      pcall(filter.setDefaultFilter, filter, {})
-      pcall(filter.setCurrentSpace, filter, nil)
+    -- setDefaultFilter{} is load-bearing: a stock filter is visible=true and so never reports a minimized window. setCurrentSpace(nil) is what widens it past the Space we happen to be standing on
+    local okF, filter = pcall(hs.window.filter.new)
+    if not okF or not filter then return done(nil, "could not build a window filter") end
+    pcall(filter.setDefaultFilter, filter, {})
+    pcall(filter.setCurrentSpace, filter, nil)
 
-      local entries = {}
-      for _, win in ipairs(filter:getWindows()) do
-        local okP, pid = pcall(win.pid, win)
-        local minimized = select(2, pcall(win.isMinimized, win)) == true
-        if okP and pid ~= ownPid and (self.showMinimized or not minimized) then
-          local ids = select(2, pcall(hs.spaces.windowSpaces, win:id()))
-          local space = type(ids) == "table" and ids[1] and byId[ids[1]] or nil
-          entries[#entries + 1] = {
-            winId = win:id(),
-            appName = names[pid] or "Unknown",
-            title = select(2, pcall(win.title, win)) or "",
-            spaceId = space and space.id or nil,
-            spaceIndex = space and space.index or nil,
-            spaceName = space and spaceName(space) or "Unknown Space",
-            displayIndex = space and space.displayIndex or nil,
-            minimized = minimized,
-          }
-        end
+    local entries, _, displays = {}, yabaiNumbers()
+    self.listedWindows = {}
+    for _, win in ipairs(filter:getWindows()) do
+      local okP, pid = pcall(win.pid, win)
+      local minimized = select(2, pcall(win.isMinimized, win)) == true
+      if okP and pid ~= ownPid and (self.showMinimized or not minimized) then
+        local ids = select(2, pcall(hs.spaces.windowSpaces, win:id()))
+        local space = type(ids) == "table" and ids[1] and byId[ids[1]] or nil
+        local okS, screen = pcall(win.screen, win)
+        self.listedWindows[win:id() or 0] = win
+        entries[#entries + 1] = {
+          winId = win:id(),
+          appName = names[pid] or "Unknown",
+          title = select(2, pcall(win.title, win)) or "",
+          spaceId = space and space.id or nil,
+          spaceIndex = space and space.index or nil,
+          spaceName = space and spaceName(space) or "Unknown Space",
+          displayIndex = okS and screen and displays[screen:getUUID()] or nil,
+          minimized = minimized,
+        }
       end
-      done(entries, nil)
-    end)
+    end
+    done(entries, nil)
   end
 
   -- Spaces first, so each window can be labelled with the Space name the rest of the chooser uses rather than a bare index
   self:listSpaces(function(spaces, err)
     if not spaces then return done(nil, err) end
+    if not self:yabaiBinary() then return viaFilter(spaces) end
     local byIndex = {}
     for _, s in ipairs(spaces) do
       byIndex[s.index] = s
     end
 
-    self:yabaiQuery("windows", function(windows, err2)
-      if not windows then return done(nil, err2) end
+    self:yabaiQuery("windows", function(windows)
+      if not windows then return viaFilter(spaces) end
       local entries = {}
       for _, w in ipairs(windows) do
         local minimized = w["is-minimized"] == true
@@ -777,7 +826,7 @@ function obj:confirmThen(what, probe, done)
       hs.alert.show(what)
     else
       self.logger.wf("%s was issued but never took effect", what)
-      hs.alert.show(string.format("%s\nIssued, but nothing changed", what))
+      hs.alert.show(string.format("Issued, but nothing changed\nNot confirmed: %s", what))
     end
     self:updateMenubar()
     if done then done(observed) end
@@ -807,7 +856,8 @@ function obj:focusSpaceById(id)
     if not entries then return self:reportFailure("read the Spaces", err) end
     local entry = findSpace(entries, id)
     if not entry then return hs.alert.show("That Space is already gone") end
-    if entry.isActive then return hs.alert.show(string.format("Already on %s", spaceName(entry))) end
+    local from = select(2, pcall(hs.spaces.focusedSpace))
+    if from == id then return hs.alert.show(string.format("Already on %s", spaceName(entry))) end
 
     local what = string.format("Focused %s", spaceName(entry))
     local function probe(answer)
@@ -834,6 +884,8 @@ function obj:focusSpaceById(id)
         -- yabai can report success and change nothing. Wait for the change before the fallback
         self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
           if observed then return self:confirmThen(what, probe) end
+          -- The user or a newer verb has gone elsewhere meanwhile, so leave them there
+          if select(2, pcall(hs.spaces.focusedSpace)) ~= from then return end
           self.skipYabaiFocus = true
           self.logger.f("yabai focus of Space %d changed nothing. The Spoon uses Mission Control instead", id)
           viaSpaces()
@@ -888,9 +940,16 @@ function obj:createSpaceOnDisplay(displayIndex)
         end)
       end
 
-      if self:yabaiBinary() then
-        self:yabaiRun({ "--message", "space", "--create", tostring(displayIndex) }, function(ok, _, why)
-          if ok then return self:confirmThen(what, probe) end
+      if before.fromYabai then
+        self:yabaiRun({ "--message", "space", "--create", tostring(displayIndex) }, function(ok, _, why, timedOut)
+          if ok or timedOut then
+            -- An addition that does not know this macOS accepts the command and does nothing. One that timed out can still run, so it is never issued twice
+            return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
+              if observed or timedOut then return self:confirmThen(what, probe) end
+              self.logger.f("yabai created no Space; falling back to hs.spaces")
+              viaSpaces()
+            end)
+          end
           -- Creating a Space goes through yabai's scripting addition, which is a separate install and absent on plenty of machines that otherwise run yabai happily. A failure for want of it is no reason to stop while hs.spaces can still do the job
           self.logger.f("yabai could not create a Space (%s); falling back to hs.spaces", tostring(why))
           viaSpaces()
@@ -906,8 +965,8 @@ end
 -- Fails without yabai's scripting addition, which is why every caller has a fallback behind it
 function obj:destroyViaYabai(entry, done)
   -- The selector is a Mission Control position, so it is read fresh from the id above rather than remembered from the list
-  self:yabaiRun({ "--message", "space", "--destroy", tostring(entry.index) }, function(ok, _, err)
-    done(ok, err)
+  self:yabaiRun({ "--message", "space", "--destroy", tostring(entry.index) }, function(ok, _, err, timedOut)
+    done(ok, err, timedOut)
   end)
 end
 
@@ -943,14 +1002,6 @@ local function missionControlIsOpen()
     if axChild(root, "mc.display") then return true end
   end
   return false
-end
-
-local function openMissionControl()
-  if not missionControlIsOpen() then hs.spaces.toggleMissionControl() end
-end
-
-local function closeMissionControl()
-  if missionControlIsOpen() then hs.spaces.toggleMissionControl() end
 end
 
 local function missionControlSpaces(screenId)
@@ -1000,12 +1051,24 @@ end
 
 -- Open Mission Control and wait for find() to return a control from the Spaces bar. Press it and close Mission Control
 function obj:pressInMissionControl(screenId, find, press, done, pressLeaves)
-  openMissionControl()
+  if not hs.accessibilityState() then return done(false, "Hammerspoon has no Accessibility permission") end
+  if self.leaveMissionControl then return done(false, "Mission Control is still busy with the last command") end
+
+  local toggled, seen = not missionControlIsOpen(), false
+  if toggled then hs.spaces.toggleMissionControl() end
+  -- A tree that never became readable looks closed, so our own toggle is undone without asking it
+  function self.leaveMissionControl(pressLeft)
+    self.leaveMissionControl = nil
+    if not pressLeft and (missionControlIsOpen() or (toggled and not seen)) then hs.spaces.toggleMissionControl() end
+  end
+
   local target
   self:pollUntil(
     function(answer)
       local ok, found = pcall(function()
-        return find(missionControlSpaces(screenId))
+        local spaces = missionControlSpaces(screenId)
+        seen = seen or spaces ~= nil
+        return find(spaces)
       end)
       target = ok and found or nil
       answer(target ~= nil)
@@ -1014,7 +1077,7 @@ function obj:pressInMissionControl(screenId, find, press, done, pressLeaves)
     self.verifyInterval,
     function(found)
       if not found then
-        closeMissionControl()
+        self.leaveMissionControl()
         return done(false, "Mission Control did not list the Spaces on this display")
       end
       -- Wait hs.spaces.MCwaitTime before the press, as hs.spaces does
@@ -1024,7 +1087,7 @@ function obj:pressInMissionControl(screenId, find, press, done, pressLeaves)
         local okP, pressed, why = pcall(press, target)
         local failed = not okP or not pressed
         -- A press on a Space button exits Mission Control. Another toggle here opens it again
-        if failed or not pressLeaves then closeMissionControl() end
+        self.leaveMissionControl(pressLeaves and not failed)
         if not okP then return done(false, tostring(pressed)) end
         if not pressed then return done(false, why or "Mission Control refused the action") end
         done(true)
@@ -1074,7 +1137,7 @@ end
 --- Re-reads every Space before acting. The id the chooser handed back is stable, but the Mission Control position both backends select on is not, and the list may be seconds old by the time a choice is made, so the position is resolved from the id here and the Space is re-checked for having become active or last-on-its-screen in the meantime.
 ---
 --- One Space per invocation, deliberately. Those positions renumber the moment a Space goes away, so a batch loop is a loop whose target drifts under it.
-function obj:deleteById(id)
+function obj:deleteById(id, confirmed)
   self:listSpaces(function(entries, err)
     if not entries then return self:reportFailure("re-read the Spaces", err) end
 
@@ -1083,32 +1146,41 @@ function obj:deleteById(id)
     if entry.blockedReason then return hs.alert.show("Cannot delete that Space: " .. entry.blockedReason) end
 
     local name = spaceName(entry)
-    if self.confirmWhenWindows and entry.managedCount > 0 then
+    if not confirmed and self.confirmWhenWindows and entry.managedCount > 0 then
       local answer = hs.dialog.blockAlert(
         string.format("Delete %s?", name),
         string.format(
           "Its %s will move to another Space. This cannot be undone.",
-          plural(entry.managedCount, "managed window")
+          entries.fromYabai and plural(entry.managedCount, "managed window") or "windows"
         ),
         "Delete",
         "Cancel"
       )
       if answer ~= "Delete" then return end
+      -- Spaces can be reordered or focused while the dialog is up, so start again from a fresh read
+      return self:deleteById(id, true)
     end
 
-    local function report(ok, why)
-      if not ok then return self:reportFailure("delete " .. name, why) end
-      -- Nothing here trusts an exit code: the Space is gone when it is observed to be gone
-      self:confirmThen(string.format("Deleted %s", name), function(answer)
-        self:listSpaces(function(after)
-          answer(after ~= nil and findSpace(after, id) == nil)
-        end)
+    -- Nothing here trusts an exit code: the Space is gone when it is observed to be gone
+    local function probe(answer)
+      self:listSpaces(function(after)
+        answer(after ~= nil and findSpace(after, id) == nil)
       end)
     end
+    local function report(ok, why)
+      if not ok then return self:reportFailure("delete " .. name, why) end
+      self:confirmThen(string.format("Deleted %s", name), probe)
+    end
 
-    if self:yabaiBinary() then
-      self:destroyViaYabai(entry, function(ok, why)
-        if ok then return report(true) end
+    if entries.fromYabai then
+      self:destroyViaYabai(entry, function(ok, why, timedOut)
+        if ok or timedOut then
+          return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
+            if observed or timedOut then return report(true) end
+            self.logger.f("yabai did not destroy Space %d; falling back to hs.spaces", entry.id)
+            self:destroyViaSpaces(entry, report)
+          end)
+        end
         -- Querying yabai needs nothing special, but destroying a Space goes through its scripting addition, which is a separate install and absent on plenty of machines that otherwise run yabai happily. A destroy that fails for want of it is no reason to stop while hs.spaces can still do the job
         self.logger.f("yabai could not destroy Space %d (%s); falling back to hs.spaces", entry.id, tostring(why))
         self:destroyViaSpaces(entry, report)
@@ -1133,7 +1205,7 @@ end
 ---
 --- yabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.
 ---
---- System Integrity Protection blocks the scripting addition. A yabai error about the addition also marks it as unusable. In both cases this method fails at once. The panel greys the verb.
+--- System Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb.
 function obj:moveSpaceToPosition(id, position)
   if not self:yabaiBinary() then
     return self:reportFailure("reorder a Space", "yabai is required; nothing else can reorder Spaces")
@@ -1252,11 +1324,11 @@ function obj:focusWindowById(winId)
     answer(focused ~= nil and focused:id() == winId)
   end
 
-  local function viaHammerspoon()
-    local win = hs.window.get(winId)
+  local function viaHammerspoon(why)
+    local win = self.listedWindows[winId] or hs.window.get(winId)
     -- Not "it no longer exists": a window sitting on another Space is invisible to hs.window and perfectly alive, and only yabai can reach across to it
     if not win then
-      return self:reportFailure("focus that window", "it is on another Space, which needs yabai to reach")
+      return self:reportFailure("focus that window", why or "it is on another Space, which needs yabai to reach")
     end
     pcall(win.focus, win)
     self:confirmThen(what, probe)
@@ -1266,7 +1338,7 @@ function obj:focusWindowById(winId)
     self:yabaiRun({ "--message", "window", "--focus", fmtId(winId) }, function(ok, _, why)
       if ok then return self:confirmThen(what, probe) end
       self.logger.f("yabai could not focus window %s (%s); falling back to hs.window", fmtId(winId), tostring(why))
-      viaHammerspoon()
+      viaHammerspoon(why)
     end)
   else
     viaHammerspoon()
@@ -1301,6 +1373,7 @@ function obj:moveWindowToSpace(winId, spaceId)
       -- The value carries no information on macOS 15 and later, so it is logged and the poll below is left to have the opinion
       local ok, why = hs.spaces.moveWindowToSpace(winId, spaceId)
       self.logger.f("hs.spaces.moveWindowToSpace returned %s (%s)", tostring(ok), tostring(why))
+      if not ok then return self:reportFailure("move that window to " .. name, why) end
       self:confirmThen(string.format("Moved window to %s", name), probe)
     end
 
@@ -1308,7 +1381,7 @@ function obj:moveWindowToSpace(winId, spaceId)
       -- Window id first, destination index after the flag
       self:yabaiRun({ "--message", "window", fmtId(winId), "--space", tostring(target.index) }, function(ok, _, why)
         if ok then return self:confirmThen(string.format("Moved window to %s", name), probe) end
-        -- Moving a window across Spaces goes through yabai's scripting addition too, so this failure is the common one on a machine with SIP left on
+        -- Needs no scripting addition since yabai 7.1.25, so a refusal usually means yabai has lost track of the window
         self.logger.f(
           "yabai could not move window %s to Space %d (%s); falling back to hs.spaces",
           fmtId(winId),
@@ -1348,15 +1421,15 @@ function obj:moveWindowToDisplay(winId, displayIndex)
 
     local what = string.format("Sent window to %s", display.name)
     local function probe(answer)
-      local win = hs.window.get(winId)
+      local win = self.listedWindows[winId] or hs.window.get(winId)
       local okS, screen = pcall(function()
         return win and win:screen()
       end)
       answer(okS and screen ~= nil and display.screen ~= nil and screen:getUUID() == display.screen:getUUID())
     end
-    local function viaHammerspoon()
-      local win = hs.window.get(winId)
-      if not win then return self:reportFailure("send that window", "it no longer exists") end
+    local function viaHammerspoon(why)
+      local win = self.listedWindows[winId] or hs.window.get(winId)
+      if not win then return self:reportFailure("send that window", why or "it is closed or on another Space") end
       if not display.screen then
         return self:reportFailure("send that window", "no hs.screen matches display " .. tostring(displayIndex))
       end
@@ -1366,14 +1439,20 @@ function obj:moveWindowToDisplay(winId, displayIndex)
 
     if self:yabaiBinary() then
       self:yabaiRun({ "--message", "window", fmtId(winId), "--display", tostring(displayIndex) }, function(ok, _, why)
-        if ok then return self:confirmThen(what, probe) end
+        if ok then
+          -- macOS 27.3 rejects the move and yabai still exits 0
+          return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
+            if observed then return self:confirmThen(what, probe) end
+            viaHammerspoon("yabai reported success and nothing moved")
+          end)
+        end
         self.logger.f(
           "yabai could not send window %s to display %d (%s); falling back to hs.window",
           fmtId(winId),
           displayIndex,
           tostring(why)
         )
-        viaHammerspoon()
+        viaHammerspoon(why)
       end)
     else
       viaHammerspoon()
@@ -1483,6 +1562,8 @@ end
 local OPERANDS = {}
 
 OPERANDS.space = function(self, picks, done)
+  -- Switching to a fullscreen Space works. Moving, sending or reordering one does not
+  local focusing = self.flow ~= nil and self.flow.verb.key == "focusSpace"
   self:listSpaces(function(entries, err)
     if not entries then return done(nil, err) end
     local out = {}
@@ -1491,7 +1572,7 @@ OPERANDS.space = function(self, picks, done)
       -- A window already on a Space cannot be moved onto it, and a Space cannot be reordered relative to itself
       if picks.windowSpaceId and e.id == picks.windowSpaceId then
         blocked = "window is already here"
-      elseif e.isFullscreen then
+      elseif e.isFullscreen and not focusing then
         blocked = "fullscreen app"
       end
       out[#out + 1] = {
@@ -1506,7 +1587,7 @@ OPERANDS.space = function(self, picks, done)
         value = (not blocked) and e.id or nil,
         valid = blocked == nil,
         -- The key the modal prefers for this row; the chooser ignores it
-        hint = indexHint(e.index),
+        hint = indexHint(e.number),
         -- Carried alongside, so the display screen can grey out the one this Space is already on
         displayIndex = e.displayIndex,
       }
@@ -1626,7 +1707,7 @@ local PROMPTS = {
 --- A Space macOS refuses to remove is rendered with its reason and made unselectable rather than dropped, so the list still matches what Mission Control shows.
 function obj:choicesFor(entries)
   if #entries == 0 then
-    -- valid = false keeps the row from dismissing the chooser when it is selected
+    -- valid = false alone does not keep hs.chooser open. onChoice() puts the list back up when such a row is picked
     return { { text = "No Spaces found", subText = "Neither yabai nor hs.spaces reported any", valid = false } }
   end
 
@@ -1640,7 +1721,7 @@ function obj:choicesFor(entries)
       -- Only plain values survive the trip into the chooser, and only the id is stable enough to act on later
       value = (not e.blockedReason) and e.id or nil,
       valid = e.blockedReason == nil,
-      hint = indexHint(e.index),
+      hint = indexHint(e.number),
     }
   end
   return out
@@ -1657,6 +1738,22 @@ function obj:ensureChooser()
   self.chooser:width(self.chooserWidth)
   -- So that typing a screen or application name filters, even though the row itself shows the Space or the title
   self.chooser:searchSubText(true)
+
+  -- hs.chooser passes nil both for Escape and for losing focus. This hotkey takes Escape first, so nil means dismissed
+  local keys = hs.hotkey.modal.new()
+  keys:bind({}, "escape", function() end, function()
+    local flow = self.flow
+    self.chooser:hide()
+    self.flow = flow
+    self:back()
+  end)
+  self.chooser:showCallback(function()
+    keys:enter()
+  end)
+  self.chooser:hideCallback(function()
+    keys:exit()
+  end)
+  self.chooserKeys = keys
   return self.chooser
 end
 
@@ -1672,36 +1769,35 @@ function obj:present(choices, prompt)
     chooser:placeholderText(prompt)
     -- Cleared between screens, or the query typed to find a window would still be filtering the Space list
     chooser:query("")
-    chooser:show()
+    -- A second show() with no hide between leaves a stale window in hs.chooser's focus store
+    if not chooser:isVisible() then chooser:show() end
   end)
   return self
 end
 
 -- The verb list. Display-dependent verbs are omitted outright on a single-screen machine rather than listed as no-ops; yabai-dependent ones stay, greyed, because a missing scripting addition is worth naming
 function obj:verbChoices(done)
-  self:listDisplays(function(displays)
-    local multiDisplay = displays ~= nil and #displays > 1
-    local hasYabai = self:yabaiBinary() ~= nil
-    local out = {}
-    for _, v in ipairs(VERBS) do
-      if multiDisplay or not v.multiDisplay then
-        local blocked = nil
-        if v.yabaiOnly and not hasYabai then
-          blocked = "needs yabai"
-        elseif v.yabaiOnly and self.scriptingAdditionProblem then
-          blocked = "needs yabai's scripting addition"
-        end
-        out[#out + 1] = {
-          text = blocked and (v.text .. "  (" .. blocked .. ")") or v.text,
-          subText = v.subText,
-          verbKey = (not blocked) and v.key or nil,
-          valid = blocked == nil,
-          hint = v.hotkey,
-        }
+  local multiDisplay = #hs.screen.allScreens() > 1
+  local hasYabai = self:yabaiBinary() ~= nil
+  local out = {}
+  for _, v in ipairs(VERBS) do
+    if multiDisplay or not v.multiDisplay then
+      local blocked = nil
+      if v.yabaiOnly and not hasYabai then
+        blocked = "needs yabai"
+      elseif v.yabaiOnly and self.scriptingAdditionProblem then
+        blocked = "needs yabai's scripting addition"
       end
+      out[#out + 1] = {
+        text = blocked and (v.text .. "  (" .. blocked .. ")") or v.text,
+        subText = v.subText,
+        verbKey = (not blocked) and v.key or nil,
+        valid = blocked == nil,
+        hint = v.hotkey,
+      }
     end
-    done(out)
-  end)
+  end
+  done(out)
 end
 
 function obj:showOperand()
@@ -1709,8 +1805,11 @@ function obj:showOperand()
   if not flow then return self end
   local kind = flow.verb.operands[flow.step]
   local prompt = string.format("%s - %s", flow.verb.text, PROMPTS[kind] or "?")
+  self.gen = self.gen + 1
+  local gen = self.gen
 
   OPERANDS[kind](self, flow.picks, function(choices, err)
+    if gen ~= self.gen then return end
     if not choices then
       self.logger.ef("could not build the %s list: %s", kind, tostring(err))
       choices = { { text = "Could not read that list", subText = tostring(err), valid = false } }
@@ -1718,15 +1817,13 @@ function obj:showOperand()
       choices = { { text = "Nothing to choose here", subText = "Escape to go back", valid = false } }
     end
     -- Present on every screen, including the first, where back means the verb list. Escape does the same thing for the keyboard
-    table.insert(choices, 1, { text = BACK_TEXT, subText = "Return to the previous screen", back = true, valid = true })
+    table.insert(choices, 1, { text = BACK_TEXT, back = true, valid = true })
     self:present(choices, prompt)
   end)
   return self
 end
 
--- The flow is the whole state of a half-finished operation, and both front ends push and pop the same one.
--- What follows is deliberately renderer-agnostic: the chooser and the modal differ in how a row is chosen,
--- not in what choosing it means
+-- The flow is the whole state of a half-finished operation, and both front ends push and pop the same one: they differ in how a row is chosen, not in what choosing it means
 
 function obj:startFlow(verbKey)
   local verb = verbByKey(verbKey)
@@ -1773,9 +1870,13 @@ function obj:showStep()
   return self:showOperand()
 end
 
--- The single entry point for everything the chooser hands back: a verb, an operand, a back row, or nil for Escape
+-- The single entry point for everything the chooser hands back: a verb, an operand, a back row, or nil once dismissed
 function obj:onChoice(choice)
-  if not choice or choice.back then return self:back() end
+  if not choice then
+    self.flow = nil
+    return self
+  end
+  if choice.back then return self:back() end
 
   if choice.verbKey then
     if not self:startFlow(choice.verbKey) then return self end
@@ -1785,7 +1886,9 @@ function obj:onChoice(choice)
   local outcome = self:record(choice)
   if outcome == "run" then return self:runFlow() end
   if outcome == "next" then return self:showOperand() end
-  return self
+  -- hs.chooser closes on a greyed row as well, so put the same list back
+  if self.flow then return self:showOperand() end
+  return self:show()
 end
 
 --- Yabai:back() -> self
@@ -1798,7 +1901,7 @@ end
 --- Returns:
 ---  * The Yabai object
 ---
---- What Escape, Delete and the `← Back` row all call, in either front end. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.
+--- What Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.
 function obj:back()
   local flow = self.flow
   if not flow then
@@ -1840,7 +1943,10 @@ end
 function obj:show()
   self:exitModal()
   self.flow = nil
+  self.gen = self.gen + 1
+  local gen = self.gen
   self:verbChoices(function(choices)
+    if gen ~= self.gen then return end
     self:present(choices, "What should yabai do?")
   end)
   return self
@@ -1858,6 +1964,7 @@ end
 function obj:hide()
   self:exitModal()
   self.flow = nil
+  self.gen = self.gen + 1
   if self.chooser then pcall(self.chooser.hide, self.chooser) end
   return self
 end
@@ -1875,9 +1982,7 @@ local function measure(text, font, size)
   return m
 end
 
--- A window title runs to whatever length its page gave it, and measuring one unclipped stretches the panel
--- off the screen, so a row is cut to fit before it is measured. utf8.offset snaps the cut to a character
--- boundary; cutting a multi-byte sequence in half draws a replacement glyph
+-- A window title can be any length, and one measured unclipped stretches the panel off the screen, so a row is cut to fit first. utf8.offset keeps the cut on a character boundary, since half a character draws a replacement glyph
 local function fit(text, font, size, maxW)
   text = tostring(text or "")
   if maxW <= 0 or text == "" then return text end
@@ -1918,15 +2023,13 @@ function obj:ensurePanel()
   return canvas
 end
 
--- Rebuilt element by element on every level rather than re-textured like VolumeControl's readout: the row
--- count, the widths and the column split all change from one level to the next, and this runs on a keypress
--- rather than on a key repeat
+-- Rebuilt on every level rather than re-textured like VolumeControl's readout: the row count, widths and column split all change between levels, and this runs on a keypress rather than on a key repeat
 function obj:drawPanel()
   local canvas = self:ensurePanel()
   local level = self.level
   if not canvas or not level then return self end
 
-  local style = self.panelStyle
+  local style = setmetatable(self.panelStyle, panelDefaults)
   local size = style.textSize
   local pad = style.padding
   local stroke = style.strokeWidth
@@ -1949,10 +2052,14 @@ function obj:drawPanel()
   -- frame() rather than fullFrame(), so the bottom margin is measured from above the Dock
   local screenFrame = screen and screen:frame() or { x = 0, y = 0, w = 800, h = 600 }
   -- Per column, so four columns of long titles still land inside the panel rather than past the screen
-  local maxLabelW = math.floor(screenFrame.w * (0.34 / columns) + 120)
-  local maxSubW = math.floor(screenFrame.w * (0.26 / columns) + 80)
-
   local keyW = math.ceil(measure("mm", style.keyFont, size).w)
+  local room = (math.floor(screenFrame.w * 0.92) - pad * 2 - (columns - 1) * style.columnGap) / columns
+    - keyW
+    - style.keyGap
+    - style.subGap
+  local maxLabelW = math.floor(math.min(screenFrame.w * (0.34 / columns) + 120, room * 0.6))
+  local maxSubW = math.floor(math.min(screenFrame.w * (0.26 / columns) + 80, room * 0.4))
+
   local labels, subs = {}, {}
   local labelW, subW = 0, 0
   for i, row in ipairs(rows) do
@@ -2042,7 +2149,7 @@ function obj:drawPanel()
 
   -- Already up: the elements have just been replaced under it, which is the whole update
   if self.panelShown then return self end
-  if self.panelTimer then return self end
+  if self.panelTimer then self.panelTimer:stop() end
   -- Nothing is drawn for panelDelay seconds, so a sequence typed from memory finishes before the panel exists
   self.panelTimer = hs.timer.doAfter(self.panelDelay, function()
     self.panelTimer = nil
@@ -2073,7 +2180,6 @@ function obj:hidePanel()
   return self
 end
 
--- delete(), not hide(), so no NSWindow outlives a reload
 function obj:discardPanel()
   self:hidePanel()
   if self.panel then
@@ -2083,8 +2189,7 @@ function obj:discardPanel()
   return self
 end
 
--- A key with nothing behind it is swallowed and named in the footer rather than passed through: a modal that
--- leaks keystrokes into whatever is underneath is worse than one that says no
+-- A key with nothing behind it is swallowed and named in the footer rather than passed through: a modal that leaks keystrokes into whatever is underneath is worse than one that says no
 function obj:flash(note)
   if not self.level then return self end
   self.level.note = note
@@ -2104,9 +2209,7 @@ end
 
 -- The modal
 
--- Every key the dispatcher can be handed. Bound once at start(), because hs.hotkey.modal only appends to its
--- key list and offers no unbind, so a keymap that changes per level has to change underneath a fixed set of
--- bindings rather than as one
+-- Every key the dispatcher can be handed. Bound once at start(), because hs.hotkey.modal offers no unbind, so a keymap that changes per level has to change underneath a fixed set of bindings
 local MODAL_KEYS = {}
 for char in ("abcdefghijklmnopqrstuvwxyz0123456789"):gmatch(".") do
   MODAL_KEYS[#MODAL_KEYS + 1] = char
@@ -2183,8 +2286,7 @@ end
 --- The modal's half of `Yabai:showStep()`, and the direct counterpart of `Yabai:showOperand()`. Both read the same flow and the same operand builders; only the rendering differs.
 function obj:showLevel()
   local flow = self.flow
-  -- Bumped before the read rather than after it: an operand list is three yabai queries deep, and an Escape
-  -- arriving mid-read has to be able to invalidate an answer that has not come back yet
+  -- Bumped before the read rather than after it: an operand list is three yabai queries deep, and an Escape arriving mid-read has to invalidate an answer that has not come back yet
   self.gen = self.gen + 1
   local gen = self.gen
   local title = self:breadcrumb()
@@ -2200,7 +2302,11 @@ function obj:showLevel()
       elseif #rows == 0 then
         rows = { { text = "Nothing to choose here", subText = "esc to go back", valid = false } }
       end
+      local typed = self.level.typed or ""
       self:setLevel({ title = title, prompt = prompt, rows = rows })
+      for char in typed:gmatch(".") do
+        self:onKey(char)
+      end
     end)
   end
 
@@ -2237,9 +2343,11 @@ function obj:onKey(char)
 
   local level = self.level
   if not level then return self end
-  -- A level whose list has not arrived has no keymap, so the keystroke is dropped rather than routed against
-  -- the level it is in the middle of replacing
-  if level.loading then return self:flash("still reading") end
+  -- Kept for the list it was typed at: dropping the m of "md2" would leave "d2", which deletes a Space
+  if level.loading then
+    level.typed = (level.typed or "") .. char
+    return self
+  end
 
   local row = level.keymap[char]
   if not row then return self:flash(string.format("%s is not bound here", char)) end
@@ -2251,8 +2359,7 @@ function obj:onKey(char)
 
   local outcome = self:record(row)
   if outcome == "run" then
-    -- Left before running: every verb reports through hs.alert, and a panel still up over the alert reads as
-    -- a modal that never ended
+    -- Left before running: every verb reports through hs.alert, and a panel still up over the alert reads as a modal that never ended
     self:exitModal()
     return self:runFlow()
   end
@@ -2299,38 +2406,63 @@ end
 function obj:buildModal()
   if self.modal then return self.modal end
 
-  -- No entry hotkey of its own. Hotkeys belong in init.lua through bindHotkeys, and hs.hotkey.modal.new()
-  -- with no key registers none
+  -- No entry hotkey of its own. Hotkeys belong in init.lua through bindHotkeys, and hs.hotkey.modal.new() with no key registers none
   local okNew, modal = pcall(hs.hotkey.modal.new)
   if not okNew or not modal then
     self:warnOnce("modal", "could not create the modal: %s", tostring(modal))
     return nil
   end
 
-  for _, char in ipairs(MODAL_KEYS) do
-    modal:bind({}, char, nil, function()
-      self:onKey(char)
+  -- Act on release, or a key still held when the modal leaves repeats into the window underneath, but in press order
+  local down = {}
+  local function bind(mods, key, act)
+    modal:bind(mods, key, function()
+      down[#down + 1] = act
+    end, function()
+      for _ = 1, hs.fnutils.indexOf(down, act) or 0 do
+        table.remove(down, 1)()
+      end
     end)
   end
-  for _, char in ipairs({ "escape", "delete" }) do
-    modal:bind({}, char, nil, function()
+  for _, char in ipairs(MODAL_KEYS) do
+    local function act()
+      self:onKey(char)
+    end
+    bind({}, char, act)
+    -- Not Shift with a digit: some layouts type "/" that way
+    if char:find("%d") then
+      bind({}, "pad" .. char, act)
+    else
+      bind({ "shift" }, char, act)
+    end
+  end
+  for _, key in ipairs({ "escape", "delete" }) do
+    bind({}, key, function()
       self:touch()
       self:back()
     end)
   end
-  modal:bind({}, "/", nil, function()
+  bind({}, "/", function()
     self:searchHere()
   end)
 
+  local chooserCallback
   modal.entered = function()
     self.modalActive = true
+    down = {}
+    -- Hotkeys outrank the focused window, so nobody could type into a chooser that opens over the modal
+    chooserCallback = hs.chooser.globalCallback
+    hs.chooser.globalCallback = function(...)
+      if select(2, ...) == "willOpen" then self:exitModal() end
+      if chooserCallback then return chooserCallback(...) end
+    end
     self:touch()
     self:showLevel()
   end
   modal.exited = function()
     self.modalActive = false
-    -- Invalidates every read still in flight, so a list arriving after the modal has gone cannot put the
-    -- panel back up over an empty screen
+    hs.chooser.globalCallback = chooserCallback
+    -- Invalidates every read still in flight, so a list arriving after the modal has gone cannot put the panel back up over an empty screen
     self.gen = self.gen + 1
     self.level = nil
     if self.idleTimer then pcall(function()
@@ -2356,11 +2488,19 @@ end
 --- What the leader hotkey is bound to. Any half-finished flow is abandoned, so this always starts from the verb list, and every letter and digit belongs to the modal until it is left: by finishing a verb, by Escape at the verb list, or by `Yabai.modalTimeout` seconds of doing nothing.
 function obj:enterModal()
   local modal = self:buildModal()
-  if not modal or self.modalActive then return self end
+  if not modal then return self end
   self.flow = nil
-  -- The two front ends cannot both be up: the chooser takes the keystrokes the modal is waiting for
+  if self.modalActive then
+    self:touch()
+    return self:showLevel()
+  end
+  -- The two front ends cannot both be up: the modal's hotkeys take every letter before the chooser sees it
   if self.chooser then pcall(self.chooser.hide, self.chooser) end
-  pcall(modal.enter, modal)
+  local ok, err = pcall(modal.enter, modal)
+  if not ok then
+    self.logger.ef("could not open the panel: %s", tostring(err))
+    self:exitModal()
+  end
   return self
 end
 
@@ -2388,7 +2528,7 @@ end
 ---  * None
 ---
 --- Returns:
----  * A table mapping each live key to the row it would choose, empty outside the modal
+---  * A table mapping each live key to the text of the row it would choose, empty outside the modal
 ---
 --- For prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.
 function obj:keymap()
@@ -2404,12 +2544,10 @@ end
 function obj:updateMenubar()
   if not self.menubarItem then return self end
   local total = 0
-  for _, screen in ipairs(hs.screen.allScreens()) do
-    local okU, uuid = pcall(screen.getUUID, screen)
-    if okU and uuid then
-      local okL, list = pcall(hs.spaces.spacesForScreen, uuid)
-      if okL and type(list) == "table" then total = total + #list end
-    end
+  -- Every Space once: without separate Spaces per display, asking each screen would count them again
+  local ok, displays = pcall(hs.spaces.data_managedDisplaySpaces)
+  for _, display in ipairs(ok and displays or {}) do
+    total = total + #display.Spaces
   end
   self.menubarItem:setTitle(string.format("%s %d", self.menubarTitle, total))
   return self
@@ -2430,7 +2568,7 @@ function obj:start()
   if self.running then return self end
   self.running = true
 
-  -- Bound here rather than on first use: 39 hotkey registrations is not something to do on a keypress
+  -- Bound here rather than on first use: 75 hotkey registrations is not something to do on a keypress
   self:buildModal()
 
   if self.showInMenubar then
@@ -2495,6 +2633,7 @@ function obj:stop()
     if job.task then pcall(function()
       if job.task:isRunning() then job.task:terminate() end
     end) end
+    os.remove(job.path)
   end
   self.yabaiTasks = {}
   if self.sipTask then
@@ -2504,6 +2643,7 @@ function obj:stop()
     self.sipTask = nil
   end
   self:abortPolls()
+  if self.leaveMissionControl then self.leaveMissionControl() end
 
   if self.flowTimer then
     pcall(function()
@@ -2541,9 +2681,12 @@ function obj:stop()
     pcall(self.chooser.hide, self.chooser)
     pcall(self.chooser.delete, self.chooser)
     self.chooser = nil
+    self.chooserKeys:delete()
+    self.chooserKeys = nil
   end
 
   self.byId = {}
+  self.listedWindows = {}
   self.warned = {}
   -- Re-probed on the next start(), so installing yabai and reloading is enough to notice it
   self.yabaiResolved = nil
