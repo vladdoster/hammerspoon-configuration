@@ -272,29 +272,6 @@
         "type": "Method"
       },
       {
-        "def": "Yabai:choicesFor(entries) -> table",
-        "desc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
-        "doc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.\n\nParameters:\n * entries - A list of Spaces, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control.",
-        "name": "choicesFor",
-        "notes": [
-          " * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control."
-        ],
-        "parameters": [
-          " * entries - A list of Spaces, as `Yabai:listSpaces()` produces",
-          ""
-        ],
-        "returns": [
-          " * A list of `hs.chooser` choice tables",
-          ""
-        ],
-        "signature": "Yabai:choicesFor(entries) -> table",
-        "stripped_doc": [
-          "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
         "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Escape and the `← Back` row call this, and so does Delete in the modal.\n * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal.",
@@ -357,76 +334,6 @@
         "signature": "Yabai:hide() -> self",
         "stripped_doc": [
           "Closes the chooser and the modal, and drops any half-finished command.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
-        "def": "Yabai:assignKeys(rows) -> table",
-        "desc": "Gives every row you can pick a key, and returns the map from key to row.",
-        "doc": "Gives every row you can pick a key, and returns the map from key to row.\n\nParameters:\n * rows - A list of choice tables, such as `Yabai:choicesFor()` returns\n\nReturns:\n * A table mapping each assigned key to its row\n\nNotes:\n * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.\n * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control.",
-        "name": "assignKeys",
-        "notes": [
-          " * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.",
-          " * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control."
-        ],
-        "parameters": [
-          " * rows - A list of choice tables, such as `Yabai:choicesFor()` returns",
-          ""
-        ],
-        "returns": [
-          " * A table mapping each assigned key to its row",
-          ""
-        ],
-        "signature": "Yabai:assignKeys(rows) -> table",
-        "stripped_doc": [
-          "Gives every row you can pick a key, and returns the map from key to row.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
-        "def": "Yabai:showLevel() -> self",
-        "desc": "Redraws the panel for the current level: the verb list, or one operand.",
-        "doc": "Redraws the panel for the current level: the verb list, or one operand.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Has an effect only while the modal is open.",
-        "name": "showLevel",
-        "notes": [
-          " * Has an effect only while the modal is open."
-        ],
-        "parameters": [
-          " * None",
-          ""
-        ],
-        "returns": [
-          " * The Yabai object",
-          ""
-        ],
-        "signature": "Yabai:showLevel() -> self",
-        "stripped_doc": [
-          "Redraws the panel for the current level: the verb list, or one operand.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
-        "def": "Yabai:onKey(char) -> self",
-        "desc": "Handles one key press for the level that the panel shows.",
-        "doc": "Handles one key press for the level that the panel shows.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nNotes:\n * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath.",
-        "name": "onKey",
-        "notes": [
-          " * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath."
-        ],
-        "parameters": [
-          " * char - The single character the modal was handed",
-          ""
-        ],
-        "returns": [
-          " * The Yabai object",
-          ""
-        ],
-        "signature": "Yabai:onKey(char) -> self",
-        "stripped_doc": [
-          "Handles one key press for the level that the panel shows.",
           ""
         ],
         "type": "Method"
@@ -1182,30 +1089,6 @@
         "type": "Variable"
       },
       {
-        "def": "Yabai:assignKeys(rows) -> table",
-        "desc": "Gives every row you can pick a key, and returns the map from key to row.",
-        "doc": "Gives every row you can pick a key, and returns the map from key to row.\n\nParameters:\n * rows - A list of choice tables, such as `Yabai:choicesFor()` returns\n\nReturns:\n * A table mapping each assigned key to its row\n\nNotes:\n * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.\n * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control.",
-        "name": "assignKeys",
-        "notes": [
-          " * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.",
-          " * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control."
-        ],
-        "parameters": [
-          " * rows - A list of choice tables, such as `Yabai:choicesFor()` returns",
-          ""
-        ],
-        "returns": [
-          " * A table mapping each assigned key to its row",
-          ""
-        ],
-        "signature": "Yabai:assignKeys(rows) -> table",
-        "stripped_doc": [
-          "Gives every row you can pick a key, and returns the map from key to row.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
         "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Escape and the `← Back` row call this, and so does Delete in the modal.\n * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal.",
@@ -1253,29 +1136,6 @@
         "signature": "Yabai:bindHotkeys(mapping) -> self",
         "stripped_doc": [
           "Binds the hotkeys this Spoon offers.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
-        "def": "Yabai:choicesFor(entries) -> table",
-        "desc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
-        "doc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.\n\nParameters:\n * entries - A list of Spaces, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control.",
-        "name": "choicesFor",
-        "notes": [
-          " * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control."
-        ],
-        "parameters": [
-          " * entries - A list of Spaces, as `Yabai:listSpaces()` produces",
-          ""
-        ],
-        "returns": [
-          " * A list of `hs.chooser` choice tables",
-          ""
-        ],
-        "signature": "Yabai:choicesFor(entries) -> table",
-        "stripped_doc": [
-          "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
           ""
         ],
         "type": "Method"
@@ -1635,29 +1495,6 @@
         "type": "Method"
       },
       {
-        "def": "Yabai:onKey(char) -> self",
-        "desc": "Handles one key press for the level that the panel shows.",
-        "doc": "Handles one key press for the level that the panel shows.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nNotes:\n * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath.",
-        "name": "onKey",
-        "notes": [
-          " * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath."
-        ],
-        "parameters": [
-          " * char - The single character the modal was handed",
-          ""
-        ],
-        "returns": [
-          " * The Yabai object",
-          ""
-        ],
-        "signature": "Yabai:onKey(char) -> self",
-        "stripped_doc": [
-          "Handles one key press for the level that the panel shows.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
         "def": "Yabai:searchHere() -> self",
         "desc": "Leaves the modal and continues the same command in the chooser.",
         "doc": "Leaves the modal and continues the same command in the chooser.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * `/` calls this. The chooser opens at the same level and keeps every choice you made so far.",
@@ -1699,29 +1536,6 @@
         "signature": "Yabai:show() -> self",
         "stripped_doc": [
           "Opens the chooser at the verb list.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
-        "def": "Yabai:showLevel() -> self",
-        "desc": "Redraws the panel for the current level: the verb list, or one operand.",
-        "doc": "Redraws the panel for the current level: the verb list, or one operand.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Has an effect only while the modal is open.",
-        "name": "showLevel",
-        "notes": [
-          " * Has an effect only while the modal is open."
-        ],
-        "parameters": [
-          " * None",
-          ""
-        ],
-        "returns": [
-          " * The Yabai object",
-          ""
-        ],
-        "signature": "Yabai:showLevel() -> self",
-        "stripped_doc": [
-          "Redraws the panel for the current level: the verb list, or one operand.",
           ""
         ],
         "type": "Method"
