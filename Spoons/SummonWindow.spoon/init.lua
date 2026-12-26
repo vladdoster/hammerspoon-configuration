@@ -154,10 +154,10 @@ obj.chooser = nil
 obj.menubarItem = nil
 obj.windowFilter = nil
 
--- id -> hs.window, rebuilt per pass. A necessity, not a cache: a chooser choice carries only plain values, and hs.window.get(id) fails for exactly these windows
+-- id -> hs.window, for the list on show. A necessity, not a cache: a chooser choice carries only plain values, and hs.window.get(id) fails for exactly these windows
 obj.byId = {}
 
--- id -> the descriptive entry from the same pass, for naming things in failure messages
+-- id -> the descriptive entry from the same list, for naming things in failure messages
 obj.lastEntries = {}
 
 -- A standing offer to jump to an unmovable window's Space, taken by the next hotkey press
@@ -868,21 +868,18 @@ end
 ---
 --- Returns:
 ---  * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys
+---  * A table mapping each `winId` to its `hs.window`, without the windows that only yabai reports
 ---
 --- Notes:
----  * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.
+---  * Builds a new list on every call. An open chooser or menu keeps the list it shows.
 ---  * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.
 ---  * The menubar menu passes `deep = false`, because the sweep can take seconds.
 function obj:candidates(opts)
   local current = self:currentSpace()
-  if not current then return {} end
+  if not current then return {}, {} end
 
   local model = self:spaceModel(true)
-  local entries = {}
-  -- Built in locals and published together, since an open chooser holds winIds that resolve only through these tables, and any rebuild would empty them under the rows on screen
-  local byId = {}
-  -- So a failure message can still name a window that has become uninspectable since
-  local lastEntries = {}
+  local entries, byId = {}, {}
 
   -- Every id Accessibility produced, whatever classify() decided: yabai may only ADD windows those sources could not see, never resurrect one already ruled out
   local seen = {}
@@ -897,7 +894,6 @@ function obj:candidates(opts)
       self:warnOnce("classify", "window inspection failed (%s); skipping", tostring(entry))
     elseif entry then
       byId[entry.winId] = win
-      lastEntries[entry.winId] = entry
       entries[#entries + 1] = entry
     end
   end
@@ -907,9 +903,7 @@ function obj:candidates(opts)
     self:warnOnce("yabaientries", "reading yabai's window list failed (%s); skipping it", tostring(found))
   else
     for _, item in ipairs(found) do
-      -- nil for a yabai-only window, which is why summonById reads lastEntries as authority
       byId[item.entry.winId] = item.win
-      lastEntries[item.entry.winId] = item.entry
       entries[#entries + 1] = item.entry
     end
   end
@@ -917,17 +911,24 @@ function obj:candidates(opts)
   -- Warm the next build's snapshot; unforced, so repeated calls inside the window cost nothing
   self:refreshYabai(false)
 
-  -- Published only now both are complete, so an open chooser never hits a half-built map
-  self.byId, self.lastEntries = byId, lastEntries
-
   table.sort(entries, bySpaceThenApp)
+  return entries, byId
+end
+
+-- Builds the list for a chooser or menu, and keeps the windows behind its rows for summonById()
+function obj:offer(opts)
+  local entries, byId = self:candidates(opts)
+  self.byId, self.lastEntries = byId, {}
+  for _, entry in ipairs(entries) do
+    self.lastEntries[entry.winId] = entry
+  end
   return entries
 end
 
 -- Chooser
 
 function obj:choiceList()
-  local entries = self:candidates()
+  local entries = self:offer()
 
   if #entries == 0 then
     -- No winId, so picking the row only closes the chooser
@@ -973,7 +974,7 @@ end
 function obj:buildMenu()
   local menu = {}
   -- deep = false: hs.menubar demands this table synchronously, and the allWindows() sweep would block the main thread until every application answered. A slightly stale menu beats one that beachballs
-  local entries = self:candidates({ deep = false })
+  local entries = self:offer({ deep = false })
 
   if #entries == 0 then
     menu[#menu + 1] = { title = "No windows on other Spaces", disabled = true }
@@ -1325,17 +1326,25 @@ local ENGINES = {
 ---  * The SummonWindow object
 ---
 --- Notes:
----  * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.
+---  * The window must be on another Space, because the Spoon looks the id up among those windows.
 ---  * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.
 function obj:summonById(winId)
   -- lastEntries is the authority, since a yabai-only window has a description and no hs.window
-  local entry = self.lastEntries[winId]
+  local entry, win = self.lastEntries[winId], self.byId[winId]
+  if not entry then
+    -- A script can pass an id that no list on show contains
+    local entries, byId = self:candidates()
+    for _, e in ipairs(entries) do
+      if e.winId == winId then
+        entry, win = e, byId[winId]
+      end
+    end
+  end
   if not entry then
     self.logger.wf("window %s is not in the current candidate map", tostring(winId))
     hs.alert.show("SummonWindow: that window is no longer available")
     return self
   end
-  local win = self.byId[winId]
 
   -- Re-checked at the moment of the move: the list may have sat open across a Space change
   local target, why = self:summonableSpace()
