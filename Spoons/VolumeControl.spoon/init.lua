@@ -24,7 +24,7 @@ obj.logger = hs.logger.new("VolumeControl", "info")
 
 --- VolumeControl.increment
 --- Variable
---- Percentage points added or removed per keypress. Defaults to `2`.
+--- Whole percentage points added or removed per keypress. Defaults to `2`.
 obj.increment = 2
 
 --- VolumeControl.hudDuration
@@ -51,6 +51,7 @@ obj.muteAtZero = true
 --- Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.
 ---
 --- Baked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.
+--- Keys left out keep their defaults.
 obj.hudStyle = {
   strokeWidth = 2,
   strokeColor = { white = 1, alpha = 1 },
@@ -60,12 +61,13 @@ obj.hudStyle = {
   textSize = 27,
   radius = 27,
   fadeInDuration = 0.15,
-  -- Zero on purpose. hs.canvas:hide(duration) schedules an orderOut for when its animation
-  -- finishes and nothing cancels it, so a change arriving mid-fade is restored on screen and then
-  -- yanked off again a moment later. An instant hide leaves nothing in flight to fight
+  -- Zero on purpose: a fading hide() orders the window out once its animation ends and nothing cancels that, so a change arriving mid-fade would be yanked off again
   fadeOutDuration = 0,
   padding = nil, -- defaults to textSize / 2, as hs.alert does
 }
+
+-- Lets a config name only the keys it changes. A copy, because the default table would look up its own nil padding forever
+local hudDefaults = { __index = hs.fnutils.copy(obj.hudStyle) }
 
 -- Internal state
 
@@ -76,6 +78,7 @@ obj.hideTimer = nil
 obj.hotkeys = {}
 obj.target = nil -- level we last set, trusted for resyncAfter seconds
 obj.targetAt = nil
+obj.targetDevice = nil
 obj.running = false
 obj.warned = {}
 
@@ -88,8 +91,7 @@ function obj:warnOnce(key, fmt, ...)
   self.logger.w(string.format(fmt, ...))
 end
 
--- One long-lived timer whose :start() restarts the countdown, rather than an hs.timer.doAfter per
--- change; a held key repeats every few milliseconds, and each repeat would otherwise allocate one
+-- One long-lived timer whose :start() restarts the countdown, since a held key repeats every few milliseconds and an hs.timer.doAfter each time would allocate one per repeat
 function obj:ensureHideTimer()
   if not self.hideTimer then
     self.hideTimer = hs.timer.delayed.new(self.hudDuration, function()
@@ -101,9 +103,8 @@ function obj:ensureHideTimer()
   return self.hideTimer
 end
 
--- The widest string the readout can show, so the canvas is sized once and never resized
 function obj:hudText(level)
-  return string.format("Volume %d%%", level)
+  return string.format("Volume %d%%", math.floor(level + 0.5))
 end
 
 -- The readout
@@ -112,11 +113,12 @@ end
 function obj:ensureCanvas()
   if self.hud then return self.hud end
 
-  local style = self.hudStyle
+  local style = setmetatable(self.hudStyle, hudDefaults)
   local padding = style.padding or style.textSize / 2
   local stroke = style.strokeWidth
 
   local textStyle = { font = style.textFont, size = style.textSize }
+  -- 100 gives the widest text the readout can show, so the canvas is sized once and never resized
   local textSize = hs.drawing.getTextDrawingSize(self:hudText(100), textStyle)
   if not textSize then
     self:warnOnce("measure", "could not measure the readout text; falling back to a fixed size")
@@ -154,8 +156,8 @@ function obj:ensureCanvas()
     frame = { x = 0, y = (h - textH) / 2, w = w, h = textH },
   })
 
-  -- Above the Dock and the menubar; a readout that slides under them reads as a bug
-  canvas:level(hs.canvas.windowLevels.overlay)
+  -- The level hs.alert uses, or an alert in the same place would cover the readout
+  canvas:level(hs.canvas.windowLevels.screenSaver)
   -- Never own a Space, and hide under Expose
   canvas:behaviorAsLabels({ "canJoinAllSpaces", "transient" })
 
@@ -177,7 +179,13 @@ end
 
 function obj:hideHUD()
   if self.hud and self.shown then
-    pcall(self.hud.hide, self.hud, self.hudStyle.fadeOutDuration)
+    local fade = self.hudStyle.fadeOutDuration
+    -- Without an argument when there is no fade: hide(0) still orders the window out a moment later
+    if fade and fade > 0 then
+      pcall(self.hud.hide, self.hud, fade)
+    else
+      pcall(self.hud.hide, self.hud)
+    end
     self.shown = false
   end
 end
@@ -198,9 +206,7 @@ function obj:showVolume(level)
   -- One attribute write per step; nothing is allocated and no geometry is recomputed
   canvas:elementAttribute(2, "text", self:hudText(level))
 
-  -- Both halves matter: `shown` is what we intend, isShowing() is what the window server did.
-  -- They disagree after an interrupted fade, and trusting `shown` alone would leave the readout
-  -- stranded off screen for the rest of the burst
+  -- Both halves matter: `shown` is what we intend and isShowing() is what the window server did, and trusting `shown` alone after an interrupted fade would leave the readout off screen for the rest of the burst
   if not (self.shown and canvas:isShowing()) then
     -- Only at show time: the position cannot change while the readout is already visible
     self:positionHUD(canvas)
@@ -214,7 +220,6 @@ function obj:showVolume(level)
   return self
 end
 
--- delete(), not hide(), so no NSWindow outlives a reload
 function obj:discardCanvas()
   if self.hud then
     pcall(self.hud.delete, self.hud)
@@ -239,7 +244,7 @@ end
 
 -- Changing the volume
 
--- Only the default OUTPUT device, so the output-specific accessors apply and skip the input/output probe volume() performs. Not every device implements them, hence the fallbacks
+-- The output accessors come first because the device is normally the default output. The fallbacks serve an input device handed to setVolume()
 local function readLevel(device)
   return device:outputVolume() or device:volume()
 end
@@ -268,7 +273,7 @@ function obj:step(delta)
 
   local now = hs.timer.secondsSinceEpoch()
   local base = self.target
-  if not base or (now - (self.targetAt or 0)) > self.resyncAfter then
+  if not base or device ~= self.targetDevice or (now - (self.targetAt or 0)) > self.resyncAfter then
     local current = readLevel(device)
     if not current then
       self:warnOnce("volume", "%s has no volume control", tostring(device:name()))
@@ -300,12 +305,11 @@ function obj:setVolume(level, device, now)
   end
 
   level = math.max(0, math.min(100, math.floor((tonumber(level) or 0) + 0.5)))
-  self.target, self.targetAt = level, now or hs.timer.secondsSinceEpoch()
-
   if not writeLevel(device, level) then
     self:warnOnce("setvolume", "%s refused a volume change", tostring(device:name()))
     return self
   end
+  self.target, self.targetAt, self.targetDevice = level, now or hs.timer.secondsSinceEpoch(), device
 
   if self.muteAtZero then
     -- Write only on a real transition: setMuted broadcasts a CoreAudio notification system-wide
@@ -367,13 +371,12 @@ function obj:stop()
   self.running = false
   self:setHotkeysEnabled(false)
 
-  -- Cancelled, not discarded: an hs.timer.delayed cannot be removed from the run loop once made,
-  -- so the object is kept and reused by the next start()
+  -- Cancelled, not discarded: an hs.timer.delayed cannot be removed from the run loop once made, so the object is kept and reused by the next start()
   if self.hideTimer then self.hideTimer:stop() end
 
   self:discardCanvas()
 
-  self.target, self.targetAt = nil, nil
+  self.target, self.targetAt, self.targetDevice = nil, nil, nil
   self.warned = {}
   self.logger.i("stopped")
   return self
@@ -400,7 +403,7 @@ end
 ---
 --- For example: `spoon.VolumeControl:bindHotkeys({ up = { { "cmd", "alt", "ctrl" }, "Up" } })`
 --- The keys stay disarmed until `VolumeControl:start()`.
---- Created with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which wires only a `pressedfn`. Each key also gets the same function as its `repeatfn`, so holding the key ramps the volume instead of moving it one step.
+--- Created with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step.
 function obj:bindHotkeys(mapping)
   self:unbindHotkeys()
 
@@ -416,12 +419,7 @@ function obj:bindHotkeys(mapping)
   for name, key in pairs(mapping) do
     local fn = spec[name]
     if fn then
-      local hotkey = hs.hotkey.new(key[1], key[2], fn, nil, fn)
-      if hotkey then
-        self.hotkeys[#self.hotkeys + 1] = hotkey
-      else
-        self.logger.ef("could not bind the '%s' hotkey", tostring(name))
-      end
+      self.hotkeys[#self.hotkeys + 1] = hs.hotkey.new(key[1], key[2], fn, nil, fn)
     else
       self.logger.ef("hotkey requested for undefined action '%s'", tostring(name))
     end
@@ -470,7 +468,7 @@ function obj:status()
     running = self.running,
     device = device and device:name() or nil,
     volume = device and readLevel(device) or nil,
-    muted = device and device:muted() or nil,
+    muted = device and device:muted(),
     target = self.target,
     targetAge = self.targetAt and (hs.timer.secondsSinceEpoch() - self.targetAt) or nil,
     shown = self.shown,
