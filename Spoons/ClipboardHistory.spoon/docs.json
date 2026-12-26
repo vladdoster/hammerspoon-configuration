@@ -10,18 +10,19 @@
       {
         "def": "ClipboardHistory:record(text) -> boolean",
         "desc": "Adds text to the history, or moves it to the top if it is already there.",
-        "doc": "Adds text to the history, or moves it to the top if it is already there.\n\nParameters:\n * text - the string to record\n\nReturns:\n * `true` if the history changed, `false` if the entry was rejected\n\nCalled for you by the pasteboard watcher; exposed so the history can be seeded from the Console.\nRejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.",
+        "doc": "Adds text to the history, or moves it to the top if it is already there.\n\nParameters:\n * text - the string to record\n\nReturns:\n * `true` if the history changed, `false` if the entry was rejected\n\nNotes:\n * The pasteboard watcher calls this. You can also call it from the Console to add an entry.\n * Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.",
         "name": "record",
-        "notes": [],
+        "notes": [
+          " * The pasteboard watcher calls this. You can also call it from the Console to add an entry.",
+          " * Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`."
+        ],
         "parameters": [
           " * text - the string to record",
           ""
         ],
         "returns": [
           " * `true` if the history changed, `false` if the entry was rejected",
-          "",
-          "Called for you by the pasteboard watcher; exposed so the history can be seeded from the Console.",
-          "Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`."
+          ""
         ],
         "signature": "ClipboardHistory:record(text) -> boolean",
         "stripped_doc": [
@@ -53,18 +54,19 @@
       {
         "def": "ClipboardHistory:choiceList([textOnly]) -> table",
         "desc": "Builds the chooser's list of choices from the current history.",
-        "doc": "Builds the chooser's list of choices from the current history.\n\nParameters:\n * textOnly - optional; when `true`, lists text entries only, as the type action needs\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nEach choice carries the entry's `id`, never its text: `hs.chooser` retains every choice table it is given, so the full text would hand it the whole history on every open. `ClipboardHistory:copyById()` resolves the id when a row is picked.\nImage and files entries also carry a thumbnail.",
+        "doc": "Builds the chooser's list of choices from the current history.\n\nParameters:\n * textOnly - optional; when `true`, lists text entries only, as the type action needs\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * Each choice carries the `id` of the entry instead of its text, because `hs.chooser` keeps every table it receives. `ClipboardHistory:copyById()` finds the entry by that id.\n * Image and files entries also carry a thumbnail.",
         "name": "choiceList",
-        "notes": [],
+        "notes": [
+          " * Each choice carries the `id` of the entry instead of its text, because `hs.chooser` keeps every table it receives. `ClipboardHistory:copyById()` finds the entry by that id.",
+          " * Image and files entries also carry a thumbnail."
+        ],
         "parameters": [
           " * textOnly - optional; when `true`, lists text entries only, as the type action needs",
           ""
         ],
         "returns": [
           " * A list of `hs.chooser` choice tables",
-          "",
-          "Each choice carries the entry's `id`, never its text: `hs.chooser` retains every choice table it is given, so the full text would hand it the whole history on every open. `ClipboardHistory:copyById()` resolves the id when a row is picked.",
-          "Image and files entries also carry a thumbnail."
+          ""
         ],
         "signature": "ClipboardHistory:choiceList([textOnly]) -> table",
         "stripped_doc": [
@@ -76,19 +78,20 @@
       {
         "def": "ClipboardHistory:copyById(id) -> boolean",
         "desc": "Puts a history entry back on the clipboard in its own form.",
-        "doc": "Puts a history entry back on the clipboard in its own form.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and copied\n\nText goes back as text. An image goes back as the bytes it was copied with, under the same type, so it pastes at its original size.\nFiles go back as file URLs, so Finder pastes the files themselves. The copy skips paths that no longer exist. When no path exists, the copy fails with an alert.\nThis fires our own watcher, deliberately and with no suppression: the entry is already in the history, so the watcher takes its move-to-top path, which is the ordering wanted here.",
+        "doc": "Puts a history entry back on the clipboard in its own form.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and copied\n\nNotes:\n * Text goes back as text. An image goes back under its original type, so it pastes at its original size.\n * Files go back as file URLs, so Finder pastes the files themselves. Paths that no longer exist are skipped. If none exists, the copy fails with an alert.\n * The entry moves to the top of the history, unless recording is paused.",
         "name": "copyById",
-        "notes": [],
+        "notes": [
+          " * Text goes back as text. An image goes back under its original type, so it pastes at its original size.",
+          " * Files go back as file URLs, so Finder pastes the files themselves. Paths that no longer exist are skipped. If none exists, the copy fails with an alert.",
+          " * The entry moves to the top of the history, unless recording is paused."
+        ],
         "parameters": [
           " * id - the `id` field of the entry, as carried by a chooser choice",
           ""
         ],
         "returns": [
           " * `true` if the entry was found and copied",
-          "",
-          "Text goes back as text. An image goes back as the bytes it was copied with, under the same type, so it pastes at its original size.",
-          "Files go back as file URLs, so Finder pastes the files themselves. The copy skips paths that no longer exist. When no path exists, the copy fails with an alert.",
-          "This fires our own watcher, deliberately and with no suppression: the entry is already in the history, so the watcher takes its move-to-top path, which is the ordering wanted here."
+          ""
         ],
         "signature": "ClipboardHistory:copyById(id) -> boolean",
         "stripped_doc": [
@@ -100,21 +103,23 @@
       {
         "def": "ClipboardHistory:typeById(id) -> boolean",
         "desc": "Types the full text of a history entry into the front app as keystrokes.",
-        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.\nText entries only. The method refuses an image or files entry with an alert.",
+        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nNotes:\n * Leaves the clipboard alone, so the entry keeps its place in the history.\n * Sends each newline as a Return key, which a chat or form field can treat as submit.\n * Refuses while a password field has focus, because macOS drops synthetic keys there.\n * Sends one key event per character, so a large entry is slow. Copy a large entry instead.\n * Sends most emoji as two events, and an app that reads each event on its own can drop them.\n * Refuses an image or files entry with an alert.",
         "name": "typeById",
-        "notes": [],
+        "notes": [
+          " * Leaves the clipboard alone, so the entry keeps its place in the history.",
+          " * Sends each newline as a Return key, which a chat or form field can treat as submit.",
+          " * Refuses while a password field has focus, because macOS drops synthetic keys there.",
+          " * Sends one key event per character, so a large entry is slow. Copy a large entry instead.",
+          " * Sends most emoji as two events, and an app that reads each event on its own can drop them.",
+          " * Refuses an image or files entry with an alert."
+        ],
         "parameters": [
           " * id - the `id` field of the entry, as carried by a chooser choice",
           ""
         ],
         "returns": [
           " * `true` if the entry was found and typed",
-          "",
-          "The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.",
-          "Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.",
-          "Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.",
-          "Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.",
-          "Text entries only. The method refuses an image or files entry with an alert."
+          ""
         ],
         "signature": "ClipboardHistory:typeById(id) -> boolean",
         "stripped_doc": [
@@ -126,18 +131,19 @@
       {
         "def": "ClipboardHistory:togglePause() -> self",
         "desc": "Suspends or resumes recording.",
-        "doc": "Suspends or resumes recording.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nThe watcher keeps running while paused and its callback discards what it is given, so resuming rebuilds nothing.\nThe flag is persisted, so a Spoon paused before a reload comes back paused.",
+        "doc": "Suspends or resumes recording.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Copies made while recording is paused are never added, even after you resume.\n * The setting survives a reload.",
         "name": "togglePause",
-        "notes": [],
+        "notes": [
+          " * Copies made while recording is paused are never added, even after you resume.",
+          " * The setting survives a reload."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "The watcher keeps running while paused and its callback discards what it is given, so resuming rebuilds nothing.",
-          "The flag is persisted, so a Spoon paused before a reload comes back paused."
+          ""
         ],
         "signature": "ClipboardHistory:togglePause() -> self",
         "stripped_doc": [
@@ -169,17 +175,18 @@
       {
         "def": "ClipboardHistory:showAndType() -> self",
         "desc": "Opens the chooser; the picked entry is typed into the front app instead of copied.",
-        "doc": "Opens the chooser; the picked entry is typed into the front app instead of copied.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nSee `ClipboardHistory:typeById()` for what typing does and does not do.",
+        "doc": "Opens the chooser; the picked entry is typed into the front app instead of copied.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * See `ClipboardHistory:typeById()` for the limits of typing.",
         "name": "showAndType",
-        "notes": [],
+        "notes": [
+          " * See `ClipboardHistory:typeById()` for the limits of typing."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "See `ClipboardHistory:typeById()` for what typing does and does not do."
+          ""
         ],
         "signature": "ClipboardHistory:showAndType() -> self",
         "stripped_doc": [
@@ -231,17 +238,18 @@
       {
         "def": "ClipboardHistory:stop() -> self",
         "desc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.",
-        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nAny hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "ClipboardHistory:stop() -> self",
         "stripped_doc": [
@@ -293,7 +301,7 @@
       {
         "def": "ClipboardHistory.historySize",
         "desc": "How many entries to keep. Defaults to `50`.",
-        "doc": "How many entries to keep. Defaults to `50`.\n\nThe whole history is serialised on every save, so this trades against how much work a save is.",
+        "doc": "How many entries to keep. Defaults to `50`.\n\nThe whole history is written on every save, so a larger value makes each save slower.",
         "name": "historySize",
         "notes": [],
         "parameters": [],
@@ -302,14 +310,14 @@
         "stripped_doc": [
           "How many entries to keep. Defaults to `50`.",
           "",
-          "The whole history is serialised on every save, so this trades against how much work a save is."
+          "The whole history is written on every save, so a larger value makes each save slower."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.maxItemSize",
         "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
+        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
@@ -319,7 +327,7 @@
           "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
           "",
           "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
-          "A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`."
+          "A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`."
         ],
         "type": "Variable"
       },
@@ -343,7 +351,7 @@
       {
         "def": "ClipboardHistory.labelLength",
         "desc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
-        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nThe full text is what gets put back on the clipboard, but the chooser searches only the part shown.",
+        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nPicking the entry copies the full text, but the chooser searches only the part shown.",
         "name": "labelLength",
         "notes": [],
         "parameters": [],
@@ -352,14 +360,14 @@
         "stripped_doc": [
           "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
           "",
-          "The full text is what gets put back on the clipboard, but the chooser searches only the part shown."
+          "Picking the entry copies the full text, but the chooser searches only the part shown."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menuItems",
         "desc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.",
-        "doc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.\n\n`Search…` opens the chooser over the whole history. Capped in practice by `ClipboardHistory.historySize`, and the menu is built on demand, so a larger number costs nothing per copy.",
+        "doc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.\n\n`Search…` opens the chooser over the whole history. A value above `ClipboardHistory.historySize` has no effect.",
         "name": "menuItems",
         "notes": [],
         "parameters": [],
@@ -368,14 +376,14 @@
         "stripped_doc": [
           "How many recent entries to list inline in the menubar menu. Defaults to `30`.",
           "",
-          "`Search…` opens the chooser over the whole history. Capped in practice by `ClipboardHistory.historySize`, and the menu is built on demand, so a larger number costs nothing per copy."
+          "`Search…` opens the chooser over the whole history. A value above `ClipboardHistory.historySize` has no effect."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.saveDelay",
         "desc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
-        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
+        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\nAll changes made within this delay are saved together, because each save blocks Hammerspoon until it is done.\n\nA crash can lose the copies made within this delay. A quit or reload does not, because `init.lua` in this repository sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
         "name": "saveDelay",
         "notes": [],
         "parameters": [],
@@ -384,8 +392,9 @@
         "stripped_doc": [
           "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
           "",
-          "`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.",
-          "The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
+          "All changes made within this delay are saved together, because each save blocks Hammerspoon until it is done.",
+          "",
+          "A crash can lose the copies made within this delay. A quit or reload does not, because `init.lua` in this repository sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
         ],
         "type": "Variable"
       },
@@ -434,7 +443,7 @@
       {
         "def": "ClipboardHistory.menubarTitle",
         "desc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.",
-        "doc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.\n\nSF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.\nThey are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.",
+        "doc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.\n\nThe default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.\nTo use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.",
         "name": "menubarTitle",
         "notes": [],
         "parameters": [],
@@ -443,15 +452,15 @@
         "stripped_doc": [
           "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.",
           "",
-          "SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.",
-          "They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box."
+          "The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.",
+          "To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menubarTitlePaused",
         "desc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.",
-        "doc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.\n\nDeliberately different from `ClipboardHistory.menubarTitle`, so a paused recorder is obviously off.",
+        "doc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.\n\nIt differs from `ClipboardHistory.menubarTitle` so that you can see when recording is paused.",
         "name": "menubarTitlePaused",
         "notes": [],
         "parameters": [],
@@ -460,14 +469,14 @@
         "stripped_doc": [
           "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.",
           "",
-          "Deliberately different from `ClipboardHistory.menubarTitle`, so a paused recorder is obviously off."
+          "It differs from `ClipboardHistory.menubarTitle` so that you can see when recording is paused."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menubarFont",
         "desc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
-        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.",
+        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set, so the title follows the light and dark appearance of the menubar.",
         "name": "menubarFont",
         "notes": [],
         "parameters": [],
@@ -476,30 +485,29 @@
         "stripped_doc": [
           "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
           "",
-          "No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own."
+          "No colour is set, so the title follows the light and dark appearance of the menubar."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.ignoredIdentifiers",
-        "desc": "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.",
-        "doc": "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.\n\nThis is how password managers ask not to be logged.\nAdvisory only: an app that sets no marker is recorded like anything else. Use `ClipboardHistory:togglePause()` for anything sensitive from an app you do not trust to mark it.",
+        "desc": "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.",
+        "doc": "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.\n\nPassword managers set these markers. An app that sets none is recorded like any other. Before you copy something sensitive from such an app, pause recording with `ClipboardHistory:togglePause()`.",
         "name": "ignoredIdentifiers",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.ignoredIdentifiers",
         "stripped_doc": [
-          "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.",
+          "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.",
           "",
-          "This is how password managers ask not to be logged.",
-          "Advisory only: an app that sets no marker is recorded like anything else. Use `ClipboardHistory:togglePause()` for anything sensitive from an app you do not trust to mark it."
+          "Password managers set these markers. An app that sets none is recorded like any other. Before you copy something sensitive from such an app, pause recording with `ClipboardHistory:togglePause()`."
         ],
         "type": "Variable"
       }
     ],
     "desc": "A searchable clipboard history that survives a Hammerspoon restart.",
-    "doc": "A searchable clipboard history that survives a Hammerspoon restart.\n\nWatches the pasteboard, keeps the last `ClipboardHistory.historySize` entries, and\noffers them back through a chooser or a menubar menu. An entry is text, an image, or a set of\nfiles copied in Finder. Selecting an entry puts it back on the clipboard; pasting stays a manual\ncmd+v. A second action, `ClipboardHistory:showAndType()`, types a picked text entry into the\nfront app instead and leaves the clipboard alone.\n\nThe history is written to `hs.settings`, so text lands on disk in plain text. Each image goes\nto a file under `~/Library/Application Support/Hammerspoon/ClipboardHistory/` as its raw\npasteboard bytes, and the file is deleted when the image leaves the history. A files entry\nkeeps only the paths. Entries marked\nconcealed or transient (see `ClipboardHistory.ignoredIdentifiers`) are never recorded, and\nrecording can be paused from the menu -- but the markers are advisory, so treat the\nhistory as readable by anything that can read your home directory.",
+    "doc": "A searchable clipboard history that survives a Hammerspoon restart.\n\nWatches the pasteboard, keeps the last `ClipboardHistory.historySize` entries, and lists them in\na chooser or a menubar menu. An entry is text, an image, or a set of files copied in Finder.\nPicking an entry puts it back on the clipboard, and you paste it with cmd+v.\n`ClipboardHistory:showAndType()` types a picked text entry into the front app instead and leaves\nthe clipboard alone.\n\nThe history is stored in `hs.settings` as plain text. Each image is a file under\n`~/Library/Application Support/Hammerspoon/ClipboardHistory/`, and the file is deleted when the\nimage leaves the history. A files entry stores only the paths.\n\nCopies marked concealed or transient are not recorded (see\n`ClipboardHistory.ignoredIdentifiers`), and you can pause recording from the menu. Each app\ndecides whether to set those markers, so treat the history as readable by anything that can read\nyour home directory.",
     "items": [
       {
         "def": "ClipboardHistory.chooserRows",
@@ -532,7 +540,7 @@
       {
         "def": "ClipboardHistory.historySize",
         "desc": "How many entries to keep. Defaults to `50`.",
-        "doc": "How many entries to keep. Defaults to `50`.\n\nThe whole history is serialised on every save, so this trades against how much work a save is.",
+        "doc": "How many entries to keep. Defaults to `50`.\n\nThe whole history is written on every save, so a larger value makes each save slower.",
         "name": "historySize",
         "notes": [],
         "parameters": [],
@@ -541,31 +549,30 @@
         "stripped_doc": [
           "How many entries to keep. Defaults to `50`.",
           "",
-          "The whole history is serialised on every save, so this trades against how much work a save is."
+          "The whole history is written on every save, so a larger value makes each save slower."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.ignoredIdentifiers",
-        "desc": "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.",
-        "doc": "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.\n\nThis is how password managers ask not to be logged.\nAdvisory only: an app that sets no marker is recorded like anything else. Use `ClipboardHistory:togglePause()` for anything sensitive from an app you do not trust to mark it.",
+        "desc": "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.",
+        "doc": "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.\n\nPassword managers set these markers. An app that sets none is recorded like any other. Before you copy something sensitive from such an app, pause recording with `ClipboardHistory:togglePause()`.",
         "name": "ignoredIdentifiers",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.ignoredIdentifiers",
         "stripped_doc": [
-          "Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.",
+          "Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.",
           "",
-          "This is how password managers ask not to be logged.",
-          "Advisory only: an app that sets no marker is recorded like anything else. Use `ClipboardHistory:togglePause()` for anything sensitive from an app you do not trust to mark it."
+          "Password managers set these markers. An app that sets none is recorded like any other. Before you copy something sensitive from such an app, pause recording with `ClipboardHistory:togglePause()`."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.labelLength",
         "desc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
-        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nThe full text is what gets put back on the clipboard, but the chooser searches only the part shown.",
+        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nPicking the entry copies the full text, but the chooser searches only the part shown.",
         "name": "labelLength",
         "notes": [],
         "parameters": [],
@@ -574,7 +581,7 @@
         "stripped_doc": [
           "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
           "",
-          "The full text is what gets put back on the clipboard, but the chooser searches only the part shown."
+          "Picking the entry copies the full text, but the chooser searches only the part shown."
         ],
         "type": "Variable"
       },
@@ -612,7 +619,7 @@
       {
         "def": "ClipboardHistory.maxItemSize",
         "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
+        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
@@ -622,14 +629,14 @@
           "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
           "",
           "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
-          "A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`."
+          "A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menuItems",
         "desc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.",
-        "doc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.\n\n`Search…` opens the chooser over the whole history. Capped in practice by `ClipboardHistory.historySize`, and the menu is built on demand, so a larger number costs nothing per copy.",
+        "doc": "How many recent entries to list inline in the menubar menu. Defaults to `30`.\n\n`Search…` opens the chooser over the whole history. A value above `ClipboardHistory.historySize` has no effect.",
         "name": "menuItems",
         "notes": [],
         "parameters": [],
@@ -638,14 +645,14 @@
         "stripped_doc": [
           "How many recent entries to list inline in the menubar menu. Defaults to `30`.",
           "",
-          "`Search…` opens the chooser over the whole history. Capped in practice by `ClipboardHistory.historySize`, and the menu is built on demand, so a larger number costs nothing per copy."
+          "`Search…` opens the chooser over the whole history. A value above `ClipboardHistory.historySize` has no effect."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menubarFont",
         "desc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
-        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.",
+        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set, so the title follows the light and dark appearance of the menubar.",
         "name": "menubarFont",
         "notes": [],
         "parameters": [],
@@ -654,14 +661,14 @@
         "stripped_doc": [
           "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
           "",
-          "No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own."
+          "No colour is set, so the title follows the light and dark appearance of the menubar."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menubarTitle",
         "desc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.",
-        "doc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.\n\nSF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.\nThey are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.",
+        "doc": "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.\n\nThe default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.\nTo use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.",
         "name": "menubarTitle",
         "notes": [],
         "parameters": [],
@@ -670,15 +677,15 @@
         "stripped_doc": [
           "Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.",
           "",
-          "SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.",
-          "They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box."
+          "The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.",
+          "To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.menubarTitlePaused",
         "desc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.",
-        "doc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.\n\nDeliberately different from `ClipboardHistory.menubarTitle`, so a paused recorder is obviously off.",
+        "doc": "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.\n\nIt differs from `ClipboardHistory.menubarTitle` so that you can see when recording is paused.",
         "name": "menubarTitlePaused",
         "notes": [],
         "parameters": [],
@@ -687,14 +694,14 @@
         "stripped_doc": [
           "Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.",
           "",
-          "Deliberately different from `ClipboardHistory.menubarTitle`, so a paused recorder is obviously off."
+          "It differs from `ClipboardHistory.menubarTitle` so that you can see when recording is paused."
         ],
         "type": "Variable"
       },
       {
         "def": "ClipboardHistory.saveDelay",
         "desc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
-        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
+        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\nAll changes made within this delay are saved together, because each save blocks Hammerspoon until it is done.\n\nA crash can lose the copies made within this delay. A quit or reload does not, because `init.lua` in this repository sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
         "name": "saveDelay",
         "notes": [],
         "parameters": [],
@@ -703,8 +710,9 @@
         "stripped_doc": [
           "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
           "",
-          "`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.",
-          "The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
+          "All changes made within this delay are saved together, because each save blocks Hammerspoon until it is done.",
+          "",
+          "A crash can lose the copies made within this delay. A quit or reload does not, because `init.lua` in this repository sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
         ],
         "type": "Variable"
       },
@@ -749,18 +757,19 @@
       {
         "def": "ClipboardHistory:choiceList([textOnly]) -> table",
         "desc": "Builds the chooser's list of choices from the current history.",
-        "doc": "Builds the chooser's list of choices from the current history.\n\nParameters:\n * textOnly - optional; when `true`, lists text entries only, as the type action needs\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nEach choice carries the entry's `id`, never its text: `hs.chooser` retains every choice table it is given, so the full text would hand it the whole history on every open. `ClipboardHistory:copyById()` resolves the id when a row is picked.\nImage and files entries also carry a thumbnail.",
+        "doc": "Builds the chooser's list of choices from the current history.\n\nParameters:\n * textOnly - optional; when `true`, lists text entries only, as the type action needs\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * Each choice carries the `id` of the entry instead of its text, because `hs.chooser` keeps every table it receives. `ClipboardHistory:copyById()` finds the entry by that id.\n * Image and files entries also carry a thumbnail.",
         "name": "choiceList",
-        "notes": [],
+        "notes": [
+          " * Each choice carries the `id` of the entry instead of its text, because `hs.chooser` keeps every table it receives. `ClipboardHistory:copyById()` finds the entry by that id.",
+          " * Image and files entries also carry a thumbnail."
+        ],
         "parameters": [
           " * textOnly - optional; when `true`, lists text entries only, as the type action needs",
           ""
         ],
         "returns": [
           " * A list of `hs.chooser` choice tables",
-          "",
-          "Each choice carries the entry's `id`, never its text: `hs.chooser` retains every choice table it is given, so the full text would hand it the whole history on every open. `ClipboardHistory:copyById()` resolves the id when a row is picked.",
-          "Image and files entries also carry a thumbnail."
+          ""
         ],
         "signature": "ClipboardHistory:choiceList([textOnly]) -> table",
         "stripped_doc": [
@@ -792,19 +801,20 @@
       {
         "def": "ClipboardHistory:copyById(id) -> boolean",
         "desc": "Puts a history entry back on the clipboard in its own form.",
-        "doc": "Puts a history entry back on the clipboard in its own form.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and copied\n\nText goes back as text. An image goes back as the bytes it was copied with, under the same type, so it pastes at its original size.\nFiles go back as file URLs, so Finder pastes the files themselves. The copy skips paths that no longer exist. When no path exists, the copy fails with an alert.\nThis fires our own watcher, deliberately and with no suppression: the entry is already in the history, so the watcher takes its move-to-top path, which is the ordering wanted here.",
+        "doc": "Puts a history entry back on the clipboard in its own form.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and copied\n\nNotes:\n * Text goes back as text. An image goes back under its original type, so it pastes at its original size.\n * Files go back as file URLs, so Finder pastes the files themselves. Paths that no longer exist are skipped. If none exists, the copy fails with an alert.\n * The entry moves to the top of the history, unless recording is paused.",
         "name": "copyById",
-        "notes": [],
+        "notes": [
+          " * Text goes back as text. An image goes back under its original type, so it pastes at its original size.",
+          " * Files go back as file URLs, so Finder pastes the files themselves. Paths that no longer exist are skipped. If none exists, the copy fails with an alert.",
+          " * The entry moves to the top of the history, unless recording is paused."
+        ],
         "parameters": [
           " * id - the `id` field of the entry, as carried by a chooser choice",
           ""
         ],
         "returns": [
           " * `true` if the entry was found and copied",
-          "",
-          "Text goes back as text. An image goes back as the bytes it was copied with, under the same type, so it pastes at its original size.",
-          "Files go back as file URLs, so Finder pastes the files themselves. The copy skips paths that no longer exist. When no path exists, the copy fails with an alert.",
-          "This fires our own watcher, deliberately and with no suppression: the entry is already in the history, so the watcher takes its move-to-top path, which is the ordering wanted here."
+          ""
         ],
         "signature": "ClipboardHistory:copyById(id) -> boolean",
         "stripped_doc": [
@@ -836,18 +846,19 @@
       {
         "def": "ClipboardHistory:record(text) -> boolean",
         "desc": "Adds text to the history, or moves it to the top if it is already there.",
-        "doc": "Adds text to the history, or moves it to the top if it is already there.\n\nParameters:\n * text - the string to record\n\nReturns:\n * `true` if the history changed, `false` if the entry was rejected\n\nCalled for you by the pasteboard watcher; exposed so the history can be seeded from the Console.\nRejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.",
+        "doc": "Adds text to the history, or moves it to the top if it is already there.\n\nParameters:\n * text - the string to record\n\nReturns:\n * `true` if the history changed, `false` if the entry was rejected\n\nNotes:\n * The pasteboard watcher calls this. You can also call it from the Console to add an entry.\n * Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.",
         "name": "record",
-        "notes": [],
+        "notes": [
+          " * The pasteboard watcher calls this. You can also call it from the Console to add an entry.",
+          " * Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`."
+        ],
         "parameters": [
           " * text - the string to record",
           ""
         ],
         "returns": [
           " * `true` if the history changed, `false` if the entry was rejected",
-          "",
-          "Called for you by the pasteboard watcher; exposed so the history can be seeded from the Console.",
-          "Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`."
+          ""
         ],
         "signature": "ClipboardHistory:record(text) -> boolean",
         "stripped_doc": [
@@ -879,17 +890,18 @@
       {
         "def": "ClipboardHistory:showAndType() -> self",
         "desc": "Opens the chooser; the picked entry is typed into the front app instead of copied.",
-        "doc": "Opens the chooser; the picked entry is typed into the front app instead of copied.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nSee `ClipboardHistory:typeById()` for what typing does and does not do.",
+        "doc": "Opens the chooser; the picked entry is typed into the front app instead of copied.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * See `ClipboardHistory:typeById()` for the limits of typing.",
         "name": "showAndType",
-        "notes": [],
+        "notes": [
+          " * See `ClipboardHistory:typeById()` for the limits of typing."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "See `ClipboardHistory:typeById()` for what typing does and does not do."
+          ""
         ],
         "signature": "ClipboardHistory:showAndType() -> self",
         "stripped_doc": [
@@ -921,17 +933,18 @@
       {
         "def": "ClipboardHistory:stop() -> self",
         "desc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.",
-        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nAny hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "ClipboardHistory:stop() -> self",
         "stripped_doc": [
@@ -943,18 +956,19 @@
       {
         "def": "ClipboardHistory:togglePause() -> self",
         "desc": "Suspends or resumes recording.",
-        "doc": "Suspends or resumes recording.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nThe watcher keeps running while paused and its callback discards what it is given, so resuming rebuilds nothing.\nThe flag is persisted, so a Spoon paused before a reload comes back paused.",
+        "doc": "Suspends or resumes recording.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Copies made while recording is paused are never added, even after you resume.\n * The setting survives a reload.",
         "name": "togglePause",
-        "notes": [],
+        "notes": [
+          " * Copies made while recording is paused are never added, even after you resume.",
+          " * The setting survives a reload."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The ClipboardHistory object",
-          "",
-          "The watcher keeps running while paused and its callback discards what it is given, so resuming rebuilds nothing.",
-          "The flag is persisted, so a Spoon paused before a reload comes back paused."
+          ""
         ],
         "signature": "ClipboardHistory:togglePause() -> self",
         "stripped_doc": [
@@ -966,21 +980,23 @@
       {
         "def": "ClipboardHistory:typeById(id) -> boolean",
         "desc": "Types the full text of a history entry into the front app as keystrokes.",
-        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.\nText entries only. The method refuses an image or files entry with an alert.",
+        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nNotes:\n * Leaves the clipboard alone, so the entry keeps its place in the history.\n * Sends each newline as a Return key, which a chat or form field can treat as submit.\n * Refuses while a password field has focus, because macOS drops synthetic keys there.\n * Sends one key event per character, so a large entry is slow. Copy a large entry instead.\n * Sends most emoji as two events, and an app that reads each event on its own can drop them.\n * Refuses an image or files entry with an alert.",
         "name": "typeById",
-        "notes": [],
+        "notes": [
+          " * Leaves the clipboard alone, so the entry keeps its place in the history.",
+          " * Sends each newline as a Return key, which a chat or form field can treat as submit.",
+          " * Refuses while a password field has focus, because macOS drops synthetic keys there.",
+          " * Sends one key event per character, so a large entry is slow. Copy a large entry instead.",
+          " * Sends most emoji as two events, and an app that reads each event on its own can drop them.",
+          " * Refuses an image or files entry with an alert."
+        ],
         "parameters": [
           " * id - the `id` field of the entry, as carried by a chooser choice",
           ""
         ],
         "returns": [
           " * `true` if the entry was found and typed",
-          "",
-          "The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.",
-          "Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.",
-          "Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.",
-          "Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.",
-          "Text entries only. The method refuses an image or files entry with an alert."
+          ""
         ],
         "signature": "ClipboardHistory:typeById(id) -> boolean",
         "stripped_doc": [

@@ -10,18 +10,19 @@
       {
         "def": "FocusBorder:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nDeliberately starts nothing. Every watcher and timer belongs to `FocusBorder:start()`, and the canvas is built lazily on the first redraw.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Starts nothing. The watchers and timers start with `FocusBorder:start()`, and the border is built when it is first drawn.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The watchers and timers start with `FocusBorder:start()`, and the border is built when it is first drawn.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Deliberately starts nothing. Every watcher and timer belongs to `FocusBorder:start()`, and the canvas is built lazily on the first redraw.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers."
+          ""
         ],
         "signature": "FocusBorder:init() -> self",
         "stripped_doc": [
@@ -33,18 +34,19 @@
       {
         "def": "FocusBorder:start() -> self",
         "desc": "Starts watching for focus changes and draws the border around the focused window.",
-        "doc": "Starts watching for focus changes and draws the border around the focused window.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nCalling this on an already-started Spoon restarts it cleanly.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Starts watching for focus changes and draws the border around the focused window.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "FocusBorder:start() -> self",
         "stripped_doc": [
@@ -56,17 +58,18 @@
       {
         "def": "FocusBorder:stop() -> self",
         "desc": "Stops the Spoon, removing the border and every watcher and timer it owns.",
-        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nAny hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "FocusBorder:stop() -> self",
         "stripped_doc": [
@@ -78,18 +81,19 @@
       {
         "def": "FocusBorder:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for FocusBorder.",
-        "doc": "Binds hotkeys for FocusBorder.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * toggle - Show or hide the border without tearing the watchers down\n\nReturns:\n * The FocusBorder object\n\nFor example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`",
+        "doc": "Binds hotkeys for FocusBorder.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * toggle - Show or hide the border without stopping the Spoon\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
-          "   * toggle - Show or hide the border without tearing the watchers down",
+          "   * toggle - Show or hide the border without stopping the Spoon",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`"
+          ""
         ],
         "signature": "FocusBorder:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -100,8 +104,8 @@
       },
       {
         "def": "FocusBorder:toggle([state]) -> self",
-        "desc": "Shows or hides the border without tearing the watchers down.",
-        "doc": "Shows or hides the border without tearing the watchers down.\n\nParameters:\n * state - An optional boolean. `true` shows the border, `false` hides it. If omitted, the current state is flipped.\n\nReturns:\n * The FocusBorder object",
+        "desc": "Shows or hides the border without stopping the Spoon.",
+        "doc": "Shows or hides the border without stopping the Spoon.\n\nParameters:\n * state - An optional boolean. `true` shows the border, `false` hides it. If omitted, the current state is flipped.\n\nReturns:\n * The FocusBorder object",
         "name": "toggle",
         "notes": [],
         "parameters": [
@@ -113,7 +117,7 @@
         ],
         "signature": "FocusBorder:toggle([state]) -> self",
         "stripped_doc": [
-          "Shows or hides the border without tearing the watchers down.",
+          "Shows or hides the border without stopping the Spoon.",
           ""
         ],
         "type": "Method"
@@ -161,17 +165,18 @@
       {
         "def": "FocusBorder:setCornerRadius(radius) -> self",
         "desc": "Changes the assumed window corner rounding and redraws.",
-        "doc": "Changes the assumed window corner rounding and redraws.\n\nParameters:\n * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.\n\nReturns:\n * The FocusBorder object\n\nThis is the one setting meant to be eyeballed against your macOS version, so it exists mainly to let you try values from the Console without reloading.",
+        "doc": "Changes the assumed window corner rounding and redraws.\n\nParameters:\n * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Lets you try values from the Console without a reload.",
         "name": "setCornerRadius",
-        "notes": [],
+        "notes": [
+          " * Lets you try values from the Console without a reload."
+        ],
         "parameters": [
           " * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "This is the one setting meant to be eyeballed against your macOS version, so it exists mainly to let you try values from the Console without reloading."
+          ""
         ],
         "signature": "FocusBorder:setCornerRadius(radius) -> self",
         "stripped_doc": [
@@ -182,22 +187,23 @@
       },
       {
         "def": "FocusBorder:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys\n\n`trackingApp` being false while `running` is true is the signature of the same-app focus stall: the application observer is what makes a window switch inside one app visible.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys\n\nNotes:\n * If `trackingApp` is false while `running` is true, the border does not follow a switch between two windows of the same app.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * If `trackingApp` is false while `running` is true, the border does not follow a switch between two windows of the same app."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys",
-          "",
-          "`trackingApp` being false while `running` is true is the signature of the same-app focus stall: the application observer is what makes a window switch inside one app visible."
+          ""
         ],
         "signature": "FocusBorder:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -221,7 +227,7 @@
       {
         "def": "FocusBorder.borderWidth",
         "desc": "Width in points of the band drawn outside the window frame. Defaults to `2`.",
-        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
+        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe width is fixed when the border is built. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds the border.",
         "name": "borderWidth",
         "notes": [],
         "parameters": [],
@@ -230,14 +236,14 @@
         "stripped_doc": [
           "Width in points of the band drawn outside the window frame. Defaults to `2`.",
           "",
-          "The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
+          "The width is fixed when the border is built. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds the border."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nAlso baked in at build time: use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -246,24 +252,24 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border."
+          "The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.cornerRadius",
-        "desc": "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.",
-        "doc": "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.\n\nNo API exposes the real figure, so this is meant to be eyeballed: too small and the border cuts across the corners, too large and it bulges past them. macOS 26 rounds them more than earlier releases.\nThe radius drawn is derived from this and `FocusBorder.borderWidth` at build time; use `FocusBorder:setCornerRadius()` to change it on a running border.",
+        "desc": "Corner rounding of the window itself, in points. Defaults to `14`.",
+        "doc": "Corner rounding of the window itself, in points. Defaults to `14`.\n\nNo API reports the real value, so match it by eye. If it is too small, the border cuts across the corners. If it is too large, the border bulges past them. macOS 26 rounds the corners more than earlier releases.\nThe radius of the border is computed from this and `FocusBorder.borderWidth`. Use `FocusBorder:setCornerRadius()` to change it on a running border.",
         "name": "cornerRadius",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.cornerRadius",
         "stripped_doc": [
-          "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.",
+          "Corner rounding of the window itself, in points. Defaults to `14`.",
           "",
-          "No API exposes the real figure, so this is meant to be eyeballed: too small and the border cuts across the corners, too large and it bulges past them. macOS 26 rounds them more than earlier releases.",
-          "The radius drawn is derived from this and `FocusBorder.borderWidth` at build time; use `FocusBorder:setCornerRadius()` to change it on a running border."
+          "No API reports the real value, so match it by eye. If it is too small, the border cuts across the corners. If it is too large, the border bulges past them. macOS 26 rounds the corners more than earlier releases.",
+          "The radius of the border is computed from this and `FocusBorder.borderWidth`. Use `FocusBorder:setCornerRadius()` to change it on a running border."
         ],
         "type": "Variable"
       },
@@ -283,15 +289,15 @@
       },
       {
         "def": "FocusBorder.spaceSettle",
-        "desc": "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.",
-        "doc": "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.\n\nImmediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space.",
+        "desc": "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.",
+        "doc": "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.\n\nImmediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space.",
         "name": "spaceSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.spaceSettle",
         "stripped_doc": [
-          "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.",
+          "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.",
           "",
           "Immediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space."
         ],
@@ -299,45 +305,45 @@
       },
       {
         "def": "FocusBorder.screenSettle",
-        "desc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
-        "doc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
+        "desc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
+        "doc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
         "name": "screenSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.screenSettle",
         "stripped_doc": [
-          "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`."
+          "Seconds to wait after a display change, which fires several events. Defaults to `1.0`."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.appSettle",
-        "desc": "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`.",
-        "doc": "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`.",
+        "desc": "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`.",
+        "doc": "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`.",
         "name": "appSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.appSettle",
         "stripped_doc": [
-          "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`."
+          "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.startRetry",
-        "desc": "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.",
-        "doc": "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.\n\n`start()` runs while the config is still loading, when the accessibility bridge is least responsive. This retry keeps a cold start from leaving the border stuck until the next app switch.",
+        "desc": "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.",
+        "doc": "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.\n\n`FocusBorder:start()` runs while the config still loads, when Accessibility can be slow to answer. Without this second read, the border could stay missing until the next app switch.",
         "name": "startRetry",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.startRetry",
         "stripped_doc": [
-          "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.",
+          "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.",
           "",
-          "`start()` runs while the config is still loading, when the accessibility bridge is least responsive. This retry keeps a cold start from leaving the border stuck until the next app switch."
+          "`FocusBorder:start()` runs while the config still loads, when Accessibility can be slow to answer. Without this second read, the border could stay missing until the next app switch."
         ],
         "type": "Variable"
       },
@@ -357,26 +363,26 @@
       }
     ],
     "desc": "Draws a red border around the focused window, hidden while that window is fullscreen.",
-    "doc": "Draws a red border around the focused window, hidden while that window is fullscreen.\n\nThe border occupies a band just OUTSIDE the window frame, so it never covers the window's\nown content -- the trade-off being that it is clipped where a window sits flush against a\nscreen edge.",
+    "doc": "Draws a red border around the focused window, hidden while that window is fullscreen.\n\nThe border is drawn just outside the window frame, so it never covers the content of the window.\nWhere a window touches the edge of the screen, that side of the border is cut off.",
     "items": [
       {
         "def": "FocusBorder.appSettle",
-        "desc": "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`.",
-        "doc": "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`.",
+        "desc": "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`.",
+        "doc": "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`.",
         "name": "appSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.appSettle",
         "stripped_doc": [
-          "Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`."
+          "Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nAlso baked in at build time: use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -385,14 +391,14 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border."
+          "The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.borderWidth",
         "desc": "Width in points of the band drawn outside the window frame. Defaults to `2`.",
-        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
+        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe width is fixed when the border is built. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds the border.",
         "name": "borderWidth",
         "notes": [],
         "parameters": [],
@@ -401,24 +407,24 @@
         "stripped_doc": [
           "Width in points of the band drawn outside the window frame. Defaults to `2`.",
           "",
-          "The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
+          "The width is fixed when the border is built. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds the border."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.cornerRadius",
-        "desc": "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.",
-        "doc": "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.\n\nNo API exposes the real figure, so this is meant to be eyeballed: too small and the border cuts across the corners, too large and it bulges past them. macOS 26 rounds them more than earlier releases.\nThe radius drawn is derived from this and `FocusBorder.borderWidth` at build time; use `FocusBorder:setCornerRadius()` to change it on a running border.",
+        "desc": "Corner rounding of the window itself, in points. Defaults to `14`.",
+        "doc": "Corner rounding of the window itself, in points. Defaults to `14`.\n\nNo API reports the real value, so match it by eye. If it is too small, the border cuts across the corners. If it is too large, the border bulges past them. macOS 26 rounds the corners more than earlier releases.\nThe radius of the border is computed from this and `FocusBorder.borderWidth`. Use `FocusBorder:setCornerRadius()` to change it on a running border.",
         "name": "cornerRadius",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.cornerRadius",
         "stripped_doc": [
-          "The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.",
+          "Corner rounding of the window itself, in points. Defaults to `14`.",
           "",
-          "No API exposes the real figure, so this is meant to be eyeballed: too small and the border cuts across the corners, too large and it bulges past them. macOS 26 rounds them more than earlier releases.",
-          "The radius drawn is derived from this and `FocusBorder.borderWidth` at build time; use `FocusBorder:setCornerRadius()` to change it on a running border."
+          "No API reports the real value, so match it by eye. If it is too small, the border cuts across the corners. If it is too large, the border bulges past them. macOS 26 rounds the corners more than earlier releases.",
+          "The radius of the border is computed from this and `FocusBorder.borderWidth`. Use `FocusBorder:setCornerRadius()` to change it on a running border."
         ],
         "type": "Variable"
       },
@@ -466,29 +472,29 @@
       },
       {
         "def": "FocusBorder.screenSettle",
-        "desc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
-        "doc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
+        "desc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
+        "doc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
         "name": "screenSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.screenSettle",
         "stripped_doc": [
-          "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`."
+          "Seconds to wait after a display change, which fires several events. Defaults to `1.0`."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.spaceSettle",
-        "desc": "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.",
-        "doc": "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.\n\nImmediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space.",
+        "desc": "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.",
+        "doc": "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.\n\nImmediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space.",
         "name": "spaceSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.spaceSettle",
         "stripped_doc": [
-          "Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.",
+          "Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.",
           "",
           "Immediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space."
         ],
@@ -496,35 +502,36 @@
       },
       {
         "def": "FocusBorder.startRetry",
-        "desc": "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.",
-        "doc": "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.\n\n`start()` runs while the config is still loading, when the accessibility bridge is least responsive. This retry keeps a cold start from leaving the border stuck until the next app switch.",
+        "desc": "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.",
+        "doc": "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.\n\n`FocusBorder:start()` runs while the config still loads, when Accessibility can be slow to answer. Without this second read, the border could stay missing until the next app switch.",
         "name": "startRetry",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.startRetry",
         "stripped_doc": [
-          "Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.",
+          "Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.",
           "",
-          "`start()` runs while the config is still loading, when the accessibility bridge is least responsive. This retry keeps a cold start from leaving the border stuck until the next app switch."
+          "`FocusBorder:start()` runs while the config still loads, when Accessibility can be slow to answer. Without this second read, the border could stay missing until the next app switch."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for FocusBorder.",
-        "doc": "Binds hotkeys for FocusBorder.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * toggle - Show or hide the border without tearing the watchers down\n\nReturns:\n * The FocusBorder object\n\nFor example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`",
+        "doc": "Binds hotkeys for FocusBorder.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * toggle - Show or hide the border without stopping the Spoon\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
-          "   * toggle - Show or hide the border without tearing the watchers down",
+          "   * toggle - Show or hide the border without stopping the Spoon",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { \"cmd\", \"alt\", \"shift\" }, \"B\" } })`"
+          ""
         ],
         "signature": "FocusBorder:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -536,18 +543,19 @@
       {
         "def": "FocusBorder:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nDeliberately starts nothing. Every watcher and timer belongs to `FocusBorder:start()`, and the canvas is built lazily on the first redraw.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Starts nothing. The watchers and timers start with `FocusBorder:start()`, and the border is built when it is first drawn.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The watchers and timers start with `FocusBorder:start()`, and the border is built when it is first drawn.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Deliberately starts nothing. Every watcher and timer belongs to `FocusBorder:start()`, and the canvas is built lazily on the first redraw.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers."
+          ""
         ],
         "signature": "FocusBorder:init() -> self",
         "stripped_doc": [
@@ -579,17 +587,18 @@
       {
         "def": "FocusBorder:setCornerRadius(radius) -> self",
         "desc": "Changes the assumed window corner rounding and redraws.",
-        "doc": "Changes the assumed window corner rounding and redraws.\n\nParameters:\n * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.\n\nReturns:\n * The FocusBorder object\n\nThis is the one setting meant to be eyeballed against your macOS version, so it exists mainly to let you try values from the Console without reloading.",
+        "doc": "Changes the assumed window corner rounding and redraws.\n\nParameters:\n * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Lets you try values from the Console without a reload.",
         "name": "setCornerRadius",
-        "notes": [],
+        "notes": [
+          " * Lets you try values from the Console without a reload."
+        ],
         "parameters": [
           " * radius - The window's own corner rounding in points. Values that are not a positive number are ignored.",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "This is the one setting meant to be eyeballed against your macOS version, so it exists mainly to let you try values from the Console without reloading."
+          ""
         ],
         "signature": "FocusBorder:setCornerRadius(radius) -> self",
         "stripped_doc": [
@@ -621,18 +630,19 @@
       {
         "def": "FocusBorder:start() -> self",
         "desc": "Starts watching for focus changes and draws the border around the focused window.",
-        "doc": "Starts watching for focus changes and draws the border around the focused window.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nCalling this on an already-started Spoon restarts it cleanly.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Starts watching for focus changes and draws the border around the focused window.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "FocusBorder:start() -> self",
         "stripped_doc": [
@@ -643,22 +653,23 @@
       },
       {
         "def": "FocusBorder:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys\n\n`trackingApp` being false while `running` is true is the signature of the same-app focus stall: the application observer is what makes a window switch inside one app visible.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys\n\nNotes:\n * If `trackingApp` is false while `running` is true, the border does not follow a switch between two windows of the same app.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * If `trackingApp` is false while `running` is true, the border does not follow a switch between two windows of the same app."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys",
-          "",
-          "`trackingApp` being false while `running` is true is the signature of the same-app focus stall: the application observer is what makes a window switch inside one app visible."
+          ""
         ],
         "signature": "FocusBorder:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -666,17 +677,18 @@
       {
         "def": "FocusBorder:stop() -> self",
         "desc": "Stops the Spoon, removing the border and every watcher and timer it owns.",
-        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nAny hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The FocusBorder object",
-          "",
-          "Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "FocusBorder:stop() -> self",
         "stripped_doc": [
@@ -687,8 +699,8 @@
       },
       {
         "def": "FocusBorder:toggle([state]) -> self",
-        "desc": "Shows or hides the border without tearing the watchers down.",
-        "doc": "Shows or hides the border without tearing the watchers down.\n\nParameters:\n * state - An optional boolean. `true` shows the border, `false` hides it. If omitted, the current state is flipped.\n\nReturns:\n * The FocusBorder object",
+        "desc": "Shows or hides the border without stopping the Spoon.",
+        "doc": "Shows or hides the border without stopping the Spoon.\n\nParameters:\n * state - An optional boolean. `true` shows the border, `false` hides it. If omitted, the current state is flipped.\n\nReturns:\n * The FocusBorder object",
         "name": "toggle",
         "notes": [],
         "parameters": [
@@ -700,7 +712,7 @@
         ],
         "signature": "FocusBorder:toggle([state]) -> self",
         "stripped_doc": [
-          "Shows or hides the border without tearing the watchers down.",
+          "Shows or hides the border without stopping the Spoon.",
           ""
         ],
         "type": "Method"

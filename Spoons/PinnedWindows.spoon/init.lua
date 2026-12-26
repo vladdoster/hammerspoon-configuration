@@ -3,13 +3,13 @@
 ---
 --- A menubar item for pinning windows: always on top, locked size, locked position.
 ---
---- macOS gives no public API for one app to change another app's window level, so
---- "always on top" is emulated: whenever something else comes forward, the pinned window is
---- re-raised, unless a window of the same app has the keyboard: a raise would take the keystrokes.
---- Size and position are held by snapshotting the frame and restoring it.
+--- macOS gives no public API for one app to change the window level of another, so the Spoon
+--- imitates "always on top". It raises the pinned window again whenever something else comes
+--- forward. It does not do this while another window of the same app has the keyboard, because a
+--- raise would take the keystrokes. It holds size and position by restoring the saved frame.
 ---
---- Where an app offers its own "always on top" menu item, that is used instead: it is
---- implemented in-process, where macOS does allow it. See `PinnedWindows.floatHints`.
+--- If an app has its own "always on top" menu item, the Spoon uses that instead, because an app can
+--- change the level of its own windows. See `PinnedWindows.floatHints`.
 
 local obj = {}
 obj.__index = obj
@@ -28,9 +28,9 @@ obj.logger = hs.logger.new("PinnedWindows", "info")
 
 --- PinnedWindows.pollInterval
 --- Variable
---- Seconds between safety-net enforcement passes. Defaults to `1.0`.
+--- Seconds between checks that every pin still holds. Defaults to `1.0`.
 ---
---- The poll only runs while something is pinned. An idle repeating timer defeats CPU idle states, which matters on a laptop.
+--- The checks run only while something is pinned, so the Spoon uses no timer when it is idle.
 obj.pollInterval = 1.0
 
 --- PinnedWindows.raiseCoalesce
@@ -50,14 +50,14 @@ obj.frameTolerance = 2
 
 --- PinnedWindows.suppressEcho
 --- Variable
---- Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`.
+--- Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`.
 obj.suppressEcho = 0.05
 
 --- PinnedWindows.failLimit
 --- Variable
 --- Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.
 ---
---- Some windows cannot reach the requested frame: Terminal snaps to a character grid, fixed dialogs refuse outright. On hitting this limit the current frame becomes the new target.
+--- Some windows cannot take the saved frame: Terminal snaps to a character grid, and fixed dialogs refuse any change. At this limit, the current frame becomes the saved one.
 obj.failLimit = 5
 
 --- PinnedWindows.failWindow
@@ -67,17 +67,17 @@ obj.failWindow = 2.0
 
 --- PinnedWindows.spaceSettle
 --- Variable
---- Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`.
+--- Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`.
 obj.spaceSettle = 0.35
 
 --- PinnedWindows.screenSettle
 --- Variable
---- Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.
+--- Seconds to wait after a display change, which fires several events. Defaults to `1.0`.
 obj.screenSettle = 1.0
 
 --- PinnedWindows.titleMax
 --- Variable
---- Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`.
+--- Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`.
 obj.titleMax = 45
 
 --- PinnedWindows.maxWindowsPerApp
@@ -89,7 +89,7 @@ obj.maxWindowsPerApp = 20
 --- Variable
 --- Lower-case menu item titles that count as an app's own "always on top" toggle. The whole title has to match.
 ---
---- Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > "Bring All to Front": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.
+--- Every title must name a toggle that the app keeps set. Do not add a one-shot action such as Window > "Bring All to Front". Nearly every app has that item, and the Spoon would run it when you pin a window.
 --- Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, "pin window")`.
 obj.floatHints = {
   "always on top",
@@ -1096,8 +1096,9 @@ end
 --- Returns:
 ---  * The PinnedWindows object
 ---
---- Deliberately starts nothing. The menubar item, every watcher and every timer belong to `PinnedWindows:start()`.
---- Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing `pinned` here would orphan the accessibility watchers of anything already pinned.
+--- Notes:
+---  * Starts nothing. The menubar item, the watchers and the timers start with `PinnedWindows:start()`.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan the watchers of pinned windows.
 function obj:init()
   return self
 end
@@ -1112,9 +1113,10 @@ end
 --- Returns:
 ---  * The PinnedWindows object
 ---
---- Calling this on an already-started Spoon restarts it cleanly.
---- No polling or focus tracking begins until the first window is pinned, so an idle session costs nothing.
---- Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.
+--- Notes:
+---  * Restarts the Spoon if it is already running.
+---  * Polling and focus tracking begin when you pin the first window.
+---  * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.
 function obj:start()
   if self.running then self:stop() end
 
@@ -1183,7 +1185,8 @@ end
 --- Returns:
 ---  * The PinnedWindows object
 ---
---- Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   self:unpinAll()
   self:stopEnforcement()
@@ -1230,7 +1233,8 @@ end
 --- Returns:
 ---  * The PinnedWindows object
 ---
---- For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { "cmd", "alt", "shift" }, "P" } })`
+--- Notes:
+---  * For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { "cmd", "alt", "shift" }, "P" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     togglePin = hs.fnutils.partial(self.togglePinFrontmost, self),
@@ -1287,7 +1291,8 @@ end
 --- Returns:
 ---  * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.
 ---
---- Pass a delay and click the app covering your pinned window during it, so the measurement is taken while a DIFFERENT app is frontmost; running straight from the Console measures Hammerspoon instead. For example: `spoon.PinnedWindows:diagnose(6)`
+--- Notes:
+---  * To measure while another app is in front, give a delay and click the app that covers your pinned window. Without a delay, Hammerspoon itself is in front. For example: `spoon.PinnedWindows:diagnose(6)`
 function obj:diagnose(delay)
   delay = tonumber(delay) or 0
   if delay <= 0 then return self:runDiagnose() end
@@ -1317,7 +1322,7 @@ end
 
 --- PinnedWindows:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None

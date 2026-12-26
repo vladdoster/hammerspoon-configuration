@@ -3,23 +3,18 @@
 ---
 --- Toggles the front tab's video into and out of macOS Picture in Picture, for Safari and Google Chrome.
 ---
---- The two browsers are reached by entirely different means, because only one of them can be reached at all.
+--- Safari and Chrome need different methods. The standard Picture in Picture calls require a recent
+--- user gesture, and JavaScript sent through an Apple Event has none.
 ---
---- Safari takes an Apple Event: `do JavaScript ... in front document`, calling WebKit's own
---- `webkitSetPresentationMode`. That API predates the transient-activation rule, so it answers a script with no user
---- gesture behind it, and Safari's Picture in Picture is hosted out of process by `PIPAgent`, so entering it never
---- moves a window or takes focus from the page.
+--- Safari has an older WebKit call, `webkitSetPresentationMode`, that works without a gesture. The
+--- Spoon sends it with `do JavaScript ... in front document`. This needs `Allow JavaScript from
+--- Apple Events` turned on in Safari, and an Automation permission that macOS asks for once. If
+--- either is missing, an alert names the setting.
 ---
---- Chrome cannot be reached that way, and no amount of API-shopping changes it. Both `requestPictureInPicture` and
---- `documentPictureInPicture.requestWindow` refuse without transient activation, which is exactly what JavaScript
---- injected through an Apple Event lacks. What Chrome will accept is one of its own shortcuts: invoking an extension
---- action counts as a genuine user gesture, so Google's Picture-in-Picture extension gets the activation an outside
---- caller never can. The Chrome path is therefore a single forwarded keystroke and nothing else -- see
+--- Chrome has no such call, but it counts one of its own keyboard shortcuts as a user gesture. The
+--- Spoon sends the shortcut of Google's Picture-in-Picture extension, so Chrome needs only that
+--- extension. Chrome reports nothing back, so the Spoon cannot detect a failure there. See
 --- `PictureInPicture.chromeShortcut`.
----
---- The asymmetry runs all the way through. Safari needs `Allow JavaScript from Apple Events` turned on and an
---- Automation permission macOS asks for once; Chrome needs neither, only the extension. Nothing here is settable from
---- code, so each failure is detected and the fix named in the alert.
 
 local obj = {}
 obj.__index = obj
@@ -45,15 +40,15 @@ obj.showInMenubar = true
 --- Variable
 --- Menubar title. Defaults to the SF Symbols `pip.enter` glyph.
 ---
---- SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.
---- They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.
+--- The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.
+--- To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.
 obj.menubarTitle = utf8.char(0x100468)
 
 --- PictureInPicture.menubarFont
 --- Variable
 --- Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.
 ---
---- No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.
+--- No colour is set, so the title follows the light and dark appearance of the menubar.
 obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 
 --- PictureInPicture.alertDuration
@@ -65,9 +60,9 @@ obj.alertDuration = 2
 --- Variable
 --- The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { "alt" }, "p" }`.
 ---
---- This is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.
---- The default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.
---- Nothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field.
+--- It must match the shortcut shown at `chrome://extensions/shortcuts`. The default is the key that Google's Picture-in-Picture extension suggests.
+---
+--- The Spoon cannot tell whether the extension is installed. If it is missing, the page receives the shortcut instead, so `⌥P` types `π` into a focused text field.
 obj.chromeShortcut = { { "alt" }, "p" }
 
 -- Internal state
@@ -355,7 +350,8 @@ end
 --- Returns:
 ---  * The PictureInPicture object
 ---
---- Deliberately starts nothing. The menubar item and the application watcher both belong to `PictureInPicture:start()`.
+--- Notes:
+---  * Starts nothing. The menubar item and the application watcher start with `PictureInPicture:start()`.
 function obj:init()
   return self
 end
@@ -370,9 +366,9 @@ end
 --- Returns:
 ---  * The PictureInPicture object
 ---
---- Does nothing but say so when the focused window belongs to neither Safari nor Google Chrome. Nothing is sent in that case, so an unsupported application is never asked for permission it does not need to grant.
----
---- What "does it" means differs by browser. Safari is told outright, and answers, so a page with no video says so. Chrome is only handed `PictureInPicture.chromeShortcut` and never replies, so a missing extension, a page with no video and a working toggle are indistinguishable from here.
+--- Notes:
+---  * Shows an alert and sends nothing when the front window belongs to neither Safari nor Google Chrome.
+---  * Safari reports the result, so an alert can say that the page has no video. Chrome reports nothing, so a missing extension and a page without a video look the same.
 function obj:toggle()
   local browser, bundle = self:resolveBrowser()
   if not browser then
@@ -453,8 +449,9 @@ end
 --- Returns:
 ---  * The PictureInPicture object
 ---
---- Clears the record of which browsers were refusing Apple Events, so turning the setting on and reloading re-probes rather than believing what it was told last time.
---- Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Clears the record of browsers that refused Apple Events.
+---  * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   -- Field NAMES, not handles: ipairs over handles halts at the first nil and skips the rest
   for _, name in ipairs({ "appWatcher" }) do
@@ -488,7 +485,8 @@ end
 --- Returns:
 ---  * The PictureInPicture object
 ---
---- For example: `spoon.PictureInPicture:bindHotkeys({ toggle = { { "cmd", "alt", "ctrl" }, "P" } })`
+--- Notes:
+---  * For example: `spoon.PictureInPicture:bindHotkeys({ toggle = { { "cmd", "alt", "ctrl" }, "P" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     toggle = hs.fnutils.partial(self.toggle, self),
@@ -501,7 +499,7 @@ end
 
 --- PictureInPicture:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -509,7 +507,8 @@ end
 --- Returns:
 ---  * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys
 ---
---- `browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event.
+--- Notes:
+---  * `browser` is nil when the front application is neither Safari nor Google Chrome. `blocked` lists the browsers that last refused to run JavaScript from an Apple Event.
 function obj:status()
   local browser = self:resolveBrowser()
   local blocked = {}

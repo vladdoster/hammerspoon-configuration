@@ -50,17 +50,18 @@
       {
         "def": "VolumeControl:step(delta) -> self",
         "desc": "Adds `delta` percentage points to the output volume, clamped to 0-100.",
-        "doc": "Adds `delta` percentage points to the output volume, clamped to 0-100.\n\nParameters:\n * delta - Percentage points to add; negative lowers the volume\n\nReturns:\n * The VolumeControl object\n\nReads the device once per call. Within `VolumeControl.resyncAfter` seconds of the previous step it starts from its own figure rather than re-reading, which keeps a held ramp even.",
+        "doc": "Adds `delta` percentage points to the output volume, clamped to 0-100.\n\nParameters:\n * delta - Percentage points to add; negative lowers the volume\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Within `VolumeControl.resyncAfter` seconds of the previous step, this counts from the level it last set and does not read the device.",
         "name": "step",
-        "notes": [],
+        "notes": [
+          " * Within `VolumeControl.resyncAfter` seconds of the previous step, this counts from the level it last set and does not read the device."
+        ],
         "parameters": [
           " * delta - Percentage points to add; negative lowers the volume",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Reads the device once per call. Within `VolumeControl.resyncAfter` seconds of the previous step it starts from its own figure rather than re-reading, which keeps a held ramp even."
+          ""
         ],
         "signature": "VolumeControl:step(delta) -> self",
         "stripped_doc": [
@@ -94,18 +95,19 @@
       {
         "def": "VolumeControl:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nDeliberately starts nothing. The canvas is built lazily on the first volume change.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under a live canvas.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Starts nothing. The readout is built on the first volume change.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live canvas.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The readout is built on the first volume change.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live canvas."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Deliberately starts nothing. The canvas is built lazily on the first volume change.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under a live canvas."
+          ""
         ],
         "signature": "VolumeControl:init() -> self",
         "stripped_doc": [
@@ -137,17 +139,19 @@
       {
         "def": "VolumeControl:stop() -> self",
         "desc": "Disables the Spoon's hotkeys and removes the readout.",
-        "doc": "Disables the Spoon's hotkeys and removes the readout.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nSafe to call more than once. Unlike the other Spoons here, this one disables its hotkeys rather than leaving them live, since a volume key that still changed the volume would mean `stop()` had stopped nothing. The bindings survive, so `start()` brings them back; use `VolumeControl:unbindHotkeys()` to remove them outright.",
+        "doc": "Disables the Spoon's hotkeys and removes the readout.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Safe to call more than once.\n * The hotkeys do nothing until you call `VolumeControl:start()` again. To remove them, use `VolumeControl:unbindHotkeys()`.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Safe to call more than once.",
+          " * The hotkeys do nothing until you call `VolumeControl:start()` again. To remove them, use `VolumeControl:unbindHotkeys()`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Safe to call more than once. Unlike the other Spoons here, this one disables its hotkeys rather than leaving them live, since a volume key that still changed the volume would mean `stop()` had stopped nothing. The bindings survive, so `start()` brings them back; use `VolumeControl:unbindHotkeys()` to remove them outright."
+          ""
         ],
         "signature": "VolumeControl:stop() -> self",
         "stripped_doc": [
@@ -159,9 +163,13 @@
       {
         "def": "VolumeControl:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for VolumeControl.",
-        "doc": "Binds hotkeys for VolumeControl.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * up - Raise the volume by `VolumeControl.increment`\n   * down - Lower the volume by `VolumeControl.increment`\n\nReturns:\n * The VolumeControl object\n\nFor example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`\nThe keys stay disarmed until `VolumeControl:start()`.\nCreated with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step.",
+        "doc": "Binds hotkeys for VolumeControl.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * up - Raise the volume by `VolumeControl.increment`\n   * down - Lower the volume by `VolumeControl.increment`\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`\n * The keys do nothing until `VolumeControl:start()`.\n * Holding a key repeats the step.",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`",
+          " * The keys do nothing until `VolumeControl:start()`.",
+          " * Holding a key repeats the step."
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * up - Raise the volume by `VolumeControl.increment`",
@@ -170,10 +178,7 @@
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`",
-          "The keys stay disarmed until `VolumeControl:start()`.",
-          "Created with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step."
+          ""
         ],
         "signature": "VolumeControl:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -204,22 +209,23 @@
       },
       {
         "def": "VolumeControl:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys\n\n`target` is the level this Spoon last set and `targetAge` how long ago; once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step re-reads `volume` from the device instead.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys\n\nNotes:\n * `target` is the level this Spoon last set, and `targetAge` is the number of seconds since then. Once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step reads the device again.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `target` is the level this Spoon last set, and `targetAge` is the number of seconds since then. Once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step reads the device again."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys",
-          "",
-          "`target` is the level this Spoon last set and `targetAge` how long ago; once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step re-reads `volume` from the device instead."
+          ""
         ],
         "signature": "VolumeControl:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -257,7 +263,7 @@
       {
         "def": "VolumeControl.hudDuration",
         "desc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.",
-        "doc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.\n\nThe countdown restarts on every change, from a held key's repeats and from separate presses alike, so a burst of adjustments shows one continuous readout. Read it as \"how long after the LAST change\", not \"how long each change is shown\": a value shorter than the gap between deliberate presses makes the readout drop out mid-adjustment.",
+        "doc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.\n\nEvery change restarts the countdown, so a burst of changes shows one continuous readout. If this is shorter than the gap between your key presses, the readout disappears between them.",
         "name": "hudDuration",
         "notes": [],
         "parameters": [],
@@ -266,14 +272,14 @@
         "stripped_doc": [
           "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.",
           "",
-          "The countdown restarts on every change, from a held key's repeats and from separate presses alike, so a burst of adjustments shows one continuous readout. Read it as \"how long after the LAST change\", not \"how long each change is shown\": a value shorter than the gap between deliberate presses makes the readout drop out mid-adjustment."
+          "Every change restarts the countdown, so a burst of changes shows one continuous readout. If this is shorter than the gap between your key presses, the readout disappears between them."
         ],
         "type": "Variable"
       },
       {
         "def": "VolumeControl.resyncAfter",
         "desc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.",
-        "doc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.\n\nDuring a ramp the Spoon steps its own figure, which keeps the increments even on hardware that quantises volume to its own steps and reads back something other than what was written. Once you pause for longer than this, the device is authoritative again, so changes made with the media keys or in System Settings are picked up.",
+        "doc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.\n\nBetween steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.\n\nAfter this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes.",
         "name": "resyncAfter",
         "notes": [],
         "parameters": [],
@@ -282,7 +288,9 @@
         "stripped_doc": [
           "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.",
           "",
-          "During a ramp the Spoon steps its own figure, which keeps the increments even on hardware that quantises volume to its own steps and reads back something other than what was written. Once you pause for longer than this, the device is authoritative again, so changes made with the media keys or in System Settings are picked up."
+          "Between steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.",
+          "",
+          "After this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes."
         ],
         "type": "Variable"
       },
@@ -303,7 +311,7 @@
       {
         "def": "VolumeControl.hudStyle",
         "desc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.",
-        "doc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.\n\nBaked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.\nKeys left out keep their defaults.",
+        "doc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.\n\nRead when the readout is built. Set it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.\nKeys left out keep their defaults.",
         "name": "hudStyle",
         "notes": [],
         "parameters": [],
@@ -312,19 +320,19 @@
         "stripped_doc": [
           "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.",
           "",
-          "Baked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.",
+          "Read when the readout is built. Set it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.",
           "Keys left out keep their defaults."
         ],
         "type": "Variable"
       }
     ],
     "desc": "Steps the default output device's volume from a hotkey, with an on-screen readout.",
-    "doc": "Steps the default output device's volume from a hotkey, with an on-screen readout.\n\nThe readout is a single canvas, built once and then only re-textured, so holding the key down\ncosts one attribute write per repeat rather than a new window. It is the Spoon's own canvas\nrather than an `hs.alert`, so it never disturbs messages other Spoons have put on screen.",
+    "doc": "Steps the default output device's volume from a hotkey, with an on-screen readout.\n\nThe readout is one canvas that is built once and updated in place, so a held key does not create\na window for each repeat. It is separate from `hs.alert`, so messages from other Spoons stay on\nscreen.",
     "items": [
       {
         "def": "VolumeControl.hudDuration",
         "desc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.",
-        "doc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.\n\nThe countdown restarts on every change, from a held key's repeats and from separate presses alike, so a burst of adjustments shows one continuous readout. Read it as \"how long after the LAST change\", not \"how long each change is shown\": a value shorter than the gap between deliberate presses makes the readout drop out mid-adjustment.",
+        "doc": "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.\n\nEvery change restarts the countdown, so a burst of changes shows one continuous readout. If this is shorter than the gap between your key presses, the readout disappears between them.",
         "name": "hudDuration",
         "notes": [],
         "parameters": [],
@@ -333,14 +341,14 @@
         "stripped_doc": [
           "Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.",
           "",
-          "The countdown restarts on every change, from a held key's repeats and from separate presses alike, so a burst of adjustments shows one continuous readout. Read it as \"how long after the LAST change\", not \"how long each change is shown\": a value shorter than the gap between deliberate presses makes the readout drop out mid-adjustment."
+          "Every change restarts the countdown, so a burst of changes shows one continuous readout. If this is shorter than the gap between your key presses, the readout disappears between them."
         ],
         "type": "Variable"
       },
       {
         "def": "VolumeControl.hudStyle",
         "desc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.",
-        "doc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.\n\nBaked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.\nKeys left out keep their defaults.",
+        "doc": "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.\n\nRead when the readout is built. Set it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.\nKeys left out keep their defaults.",
         "name": "hudStyle",
         "notes": [],
         "parameters": [],
@@ -349,7 +357,7 @@
         "stripped_doc": [
           "Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.",
           "",
-          "Baked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.",
+          "Read when the readout is built. Set it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.",
           "Keys left out keep their defaults."
         ],
         "type": "Variable"
@@ -399,7 +407,7 @@
       {
         "def": "VolumeControl.resyncAfter",
         "desc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.",
-        "doc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.\n\nDuring a ramp the Spoon steps its own figure, which keeps the increments even on hardware that quantises volume to its own steps and reads back something other than what was written. Once you pause for longer than this, the device is authoritative again, so changes made with the media keys or in System Settings are picked up.",
+        "doc": "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.\n\nBetween steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.\n\nAfter this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes.",
         "name": "resyncAfter",
         "notes": [],
         "parameters": [],
@@ -408,16 +416,22 @@
         "stripped_doc": [
           "Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.",
           "",
-          "During a ramp the Spoon steps its own figure, which keeps the increments even on hardware that quantises volume to its own steps and reads back something other than what was written. Once you pause for longer than this, the device is authoritative again, so changes made with the media keys or in System Settings are picked up."
+          "Between steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.",
+          "",
+          "After this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes."
         ],
         "type": "Variable"
       },
       {
         "def": "VolumeControl:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for VolumeControl.",
-        "doc": "Binds hotkeys for VolumeControl.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * up - Raise the volume by `VolumeControl.increment`\n   * down - Lower the volume by `VolumeControl.increment`\n\nReturns:\n * The VolumeControl object\n\nFor example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`\nThe keys stay disarmed until `VolumeControl:start()`.\nCreated with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step.",
+        "doc": "Binds hotkeys for VolumeControl.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * up - Raise the volume by `VolumeControl.increment`\n   * down - Lower the volume by `VolumeControl.increment`\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`\n * The keys do nothing until `VolumeControl:start()`.\n * Holding a key repeats the step.",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`",
+          " * The keys do nothing until `VolumeControl:start()`.",
+          " * Holding a key repeats the step."
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * up - Raise the volume by `VolumeControl.increment`",
@@ -426,10 +440,7 @@
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "For example: `spoon.VolumeControl:bindHotkeys({ up = { { \"cmd\", \"alt\", \"ctrl\" }, \"Up\" } })`",
-          "The keys stay disarmed until `VolumeControl:start()`.",
-          "Created with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step."
+          ""
         ],
         "signature": "VolumeControl:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -441,18 +452,19 @@
       {
         "def": "VolumeControl:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nDeliberately starts nothing. The canvas is built lazily on the first volume change.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under a live canvas.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Starts nothing. The readout is built on the first volume change.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live canvas.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The readout is built on the first volume change.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live canvas."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Deliberately starts nothing. The canvas is built lazily on the first volume change.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under a live canvas."
+          ""
         ],
         "signature": "VolumeControl:init() -> self",
         "stripped_doc": [
@@ -545,22 +557,23 @@
       },
       {
         "def": "VolumeControl:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys\n\n`target` is the level this Spoon last set and `targetAge` how long ago; once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step re-reads `volume` from the device instead.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys\n\nNotes:\n * `target` is the level this Spoon last set, and `targetAge` is the number of seconds since then. Once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step reads the device again.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `target` is the level this Spoon last set, and `targetAge` is the number of seconds since then. Once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step reads the device again."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys",
-          "",
-          "`target` is the level this Spoon last set and `targetAge` how long ago; once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step re-reads `volume` from the device instead."
+          ""
         ],
         "signature": "VolumeControl:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -568,17 +581,18 @@
       {
         "def": "VolumeControl:step(delta) -> self",
         "desc": "Adds `delta` percentage points to the output volume, clamped to 0-100.",
-        "doc": "Adds `delta` percentage points to the output volume, clamped to 0-100.\n\nParameters:\n * delta - Percentage points to add; negative lowers the volume\n\nReturns:\n * The VolumeControl object\n\nReads the device once per call. Within `VolumeControl.resyncAfter` seconds of the previous step it starts from its own figure rather than re-reading, which keeps a held ramp even.",
+        "doc": "Adds `delta` percentage points to the output volume, clamped to 0-100.\n\nParameters:\n * delta - Percentage points to add; negative lowers the volume\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Within `VolumeControl.resyncAfter` seconds of the previous step, this counts from the level it last set and does not read the device.",
         "name": "step",
-        "notes": [],
+        "notes": [
+          " * Within `VolumeControl.resyncAfter` seconds of the previous step, this counts from the level it last set and does not read the device."
+        ],
         "parameters": [
           " * delta - Percentage points to add; negative lowers the volume",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Reads the device once per call. Within `VolumeControl.resyncAfter` seconds of the previous step it starts from its own figure rather than re-reading, which keeps a held ramp even."
+          ""
         ],
         "signature": "VolumeControl:step(delta) -> self",
         "stripped_doc": [
@@ -590,17 +604,19 @@
       {
         "def": "VolumeControl:stop() -> self",
         "desc": "Disables the Spoon's hotkeys and removes the readout.",
-        "doc": "Disables the Spoon's hotkeys and removes the readout.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nSafe to call more than once. Unlike the other Spoons here, this one disables its hotkeys rather than leaving them live, since a volume key that still changed the volume would mean `stop()` had stopped nothing. The bindings survive, so `start()` brings them back; use `VolumeControl:unbindHotkeys()` to remove them outright.",
+        "doc": "Disables the Spoon's hotkeys and removes the readout.\n\nParameters:\n * None\n\nReturns:\n * The VolumeControl object\n\nNotes:\n * Safe to call more than once.\n * The hotkeys do nothing until you call `VolumeControl:start()` again. To remove them, use `VolumeControl:unbindHotkeys()`.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Safe to call more than once.",
+          " * The hotkeys do nothing until you call `VolumeControl:start()` again. To remove them, use `VolumeControl:unbindHotkeys()`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The VolumeControl object",
-          "",
-          "Safe to call more than once. Unlike the other Spoons here, this one disables its hotkeys rather than leaving them live, since a volume key that still changed the volume would mean `stop()` had stopped nothing. The bindings survive, so `start()` brings them back; use `VolumeControl:unbindHotkeys()` to remove them outright."
+          ""
         ],
         "signature": "VolumeControl:stop() -> self",
         "stripped_doc": [

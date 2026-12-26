@@ -3,17 +3,16 @@
 ---
 --- Menubar battery readout, plus spoken and on-screen alerts driven by charge thresholds.
 ---
---- The menubar item copies the system battery beside it. Each update draws an `hs.canvas` battery
---- with the percentage printed inside its solid body, and passes the image to `setIcon`. The fill
---- follows the charge and turns from green to orange to red as the charge drops. While the battery
---- charges, a bolt follows the digits.
+--- The menubar item copies the look of the macOS battery icon. It shows the percentage inside a
+--- battery whose fill follows the charge, and the fill turns from green to orange to red as the
+--- charge drops. A bolt follows the digits while the battery charges.
 ---
---- Wakes on `hs.battery.watcher` rather than a stopwatch, and keeps a slow fallback timer only so the
---- time-remaining figure keeps counting down between IOKit notifications.
+--- The Spoon updates when `hs.battery.watcher` reports a change. A slow fallback timer keeps the
+--- time-remaining figure current between those reports.
 ---
---- Each rule in `BatteryMonitor.rules` fires on the RISING EDGE of its threshold and, optionally,
---- repeats while the threshold stays crossed. A rule whose threshold is not currently met can never
---- fire, whatever its repeat cadence.
+--- Each rule in `BatteryMonitor.rules` fires when the charge or the time left crosses its
+--- threshold. It can also repeat while the threshold stays crossed. A rule never fires while its
+--- threshold is not met.
 
 local obj = {}
 obj.__index = obj
@@ -43,7 +42,7 @@ local SUPPRESS_AUDIO_KEY = "_asm.battery.suppressAudio"
 --- Variable
 --- Seconds between fallback updates. Defaults to `60`.
 ---
---- This is NOT the polling rate. `hs.battery.watcher` reports power-source and charge changes as they happen; this timer exists only because the time-remaining estimate drifts without any IOKit notification to announce it. Read before `BatteryMonitor:start()`.
+--- This is not the polling rate, because `hs.battery.watcher` reports power source and charge changes as they happen. The timer covers the time-remaining estimate, which changes without a report. Set it before `BatteryMonitor:start()`.
 obj.updateInterval = 60
 
 --- BatteryMonitor.voice
@@ -62,14 +61,12 @@ obj.brightnessOnPowerChange = 100
 --- Variable
 --- Geometry, colours and font of the drawn menubar battery. Sizes are in points.
 ---
---- Baked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.
+--- Read when the icon is built. Set it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.
 --- Keys left out keep their defaults.
 ---
---- The defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.
+--- The defaults copy the macOS 27 battery icon: a solid 23x12 body, and a 1.5pt tip one point clear of it. The icon has the same width whether the battery charges or not.
 ---
---- Each grey matches the luminance of the system icon: body 116, tip 138, digits and bolt 13. Each part has its own grey because the system icon uses a different grey for each part.
----
---- None of these greys follows the system appearance. They suit a dark menubar and look heavy on a light one. The percentage is part of the image, so it does not follow the appearance either.
+--- The colours do not follow the system appearance. They suit a dark menubar and look heavy on a light one.
 obj.iconStyle = {
   width = 27.5,
   height = 22,
@@ -125,7 +122,7 @@ obj.suppressAudio = hs.settings.get(SUPPRESS_AUDIO_KEY) or false
 --- Variable
 --- Seconds an alert raised by `BatteryMonitor:showAlert()` stays up before it fades. Defaults to `10`.
 ---
---- An alert takes no click to dismiss, so this is the only thing deciding whether a warning is still on screen by the time the machine is looked at again.
+--- An alert closes by itself, so this decides whether a warning is still on screen when you look at the machine again.
 obj.alertDuration = 10
 
 --- BatteryMonitor.rules
@@ -134,12 +131,12 @@ obj.alertDuration = 10
 ---
 --- Each entry is a table:
 ---  * onBattery - Boolean; the rule is inert unless the power source matches
----  * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)
+---  * percentage - Charge threshold. The rule fires at or below it on battery, and at or above it on AC
 ---  * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`
 ---  * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either
 ---  * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires
 ---
---- A rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.
+--- `repeatEvery` stops when the reading recovers, because a rule fires only while its threshold is met.
 obj.rules = {
   {
     onBattery = true,
@@ -250,7 +247,7 @@ end
 
 --- BatteryMonitor:speak(text, [volume]) -> self
 --- Method
---- Speaks a line through `hs.speech`, unducking and restoring the output device around it.
+--- Speaks a line through `hs.speech`, then restores the volume and mute state of the output device.
 ---
 --- Parameters:
 ---  * text - The text to speak
@@ -259,7 +256,9 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Does nothing while `BatteryMonitor.suppressAudio` is set. Only one utterance runs at a time; a second call cuts the first one off.
+--- Notes:
+---  * Does nothing while `BatteryMonitor.suppressAudio` is set.
+---  * Only one line is spoken at a time. A second call cuts the first one off.
 function obj:speak(text, volume)
   if self.suppressAudio then return self end
 
@@ -324,7 +323,9 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Stays up for `BatteryMonitor.alertDuration` seconds. Deliberately `hs.alert` and not `hs.dialog.alert`, which is a trade: a dialog waits to be acknowledged, but it waits forever, and nothing acknowledges it on the unattended machine these warnings are for. Under `repeatEvery` it also stacked a fresh panel every cycle.
+--- Notes:
+---  * Stays up for `BatteryMonitor.alertDuration` seconds and needs no click.
+---  * Uses `hs.alert`, because a dialog on an unattended machine would wait for a click that never comes.
 function obj:showAlert(message, informativeText)
   -- hs.alert falls back to hs.screen.mainScreen() and then indexes it unguarded, so a machine with no active display throws rather than going quiet
   local screen = hs.screen.mainScreen()
@@ -692,7 +693,8 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Called for you by the battery watcher and the fallback timer; exposed for prodding from the Console.
+--- Notes:
+---  * The battery watcher and the fallback timer call this. You can also call it from the Console.
 function obj:update(arming)
   local snapshot = self:snapshot()
   -- On its own, so an icon that cannot be drawn does not cost the alerts
@@ -735,8 +737,9 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Deliberately starts nothing. The menubar item, the battery watcher and the timer all belong to `BatteryMonitor:start()`.
---- Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers.
+--- Notes:
+---  * Starts nothing. The menubar item, the battery watcher and the timer start with `BatteryMonitor:start()`.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers.
 function obj:init()
   return self
 end
@@ -751,7 +754,9 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Calling this on an already-started Spoon restarts it cleanly. Rules whose threshold is already crossed at this point are recorded silently, so a reload on a nearly-flat battery does not announce itself.
+--- Notes:
+---  * Restarts the Spoon if it is already running.
+---  * Rules whose threshold is already crossed are recorded without firing, so a reload on a low battery raises no alert.
 function obj:start()
   if self.running then self:stop() end
 
@@ -801,7 +806,9 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- Safe to call more than once. Any hotkeys bound with `BatteryMonitor:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Safe to call more than once.
+---  * Any hotkeys bound with `BatteryMonitor:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   -- Field NAMES, not handles: ipairs over handles halts at the first nil and skips the rest
   for _, name in ipairs({ "batteryWatcher", "updateTimer" }) do
@@ -838,7 +845,8 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- On-screen alerts are unaffected; only speech is silenced.
+--- Notes:
+---  * On-screen alerts are unaffected; only speech is silenced.
 function obj:setSuppressAudio(state)
   if state == nil then
     self.suppressAudio = not self.suppressAudio
@@ -861,7 +869,8 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- For picking geometry and colours from the Console without a reload: assign to `BatteryMonitor.iconStyle`, call this, then `BatteryMonitor:update()`.
+--- Notes:
+---  * Use this to try sizes and colours from the Console. Change `BatteryMonitor.iconStyle`, call this, then call `BatteryMonitor:update()`.
 function obj:rebuild()
   self:discardCanvas()
   return self
@@ -878,7 +887,8 @@ end
 --- Returns:
 ---  * The BatteryMonitor object
 ---
---- For example: `spoon.BatteryMonitor:bindHotkeys({ toggleAudio = { { "cmd", "alt", "shift" }, "B" } })`
+--- Notes:
+---  * For example: `spoon.BatteryMonitor:bindHotkeys({ toggleAudio = { { "cmd", "alt", "shift" }, "B" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     toggleAudio = hs.fnutils.partial(self.setSuppressAudio, self),
@@ -891,7 +901,7 @@ end
 
 --- BatteryMonitor:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -899,7 +909,9 @@ end
 --- Returns:
 ---  * A table with `running`, `suppressAudio`, `source`, `charging`, `percentage`, `timeRemaining`, `timeToFull` and `rules` keys
 ---
---- Each entry in `rules` carries `met` and `lastFired`. A rule showing `met = false` cannot fire, whatever `lastFired` says, which is the invariant the old `ext/battery.lua` did not hold.
+--- Notes:
+---  * `timeRemaining` is set only on battery, and `timeToFull` only while the battery charges.
+---  * Each entry in `rules` has `met` and `lastFired`. A rule with `met = false` cannot fire.
 function obj:status()
   local snapshot = self:snapshot()
   local rules = {}

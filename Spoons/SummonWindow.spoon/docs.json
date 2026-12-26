@@ -10,9 +10,12 @@
       {
         "def": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "desc": "Reports whether a window is currently on a given Space.",
-        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nThe Spoon's only source of truth about whether a move worked. `hs.spaces.moveWindowToSpace()` returns `true` unconditionally and cannot check what the window server did, so its result is ignored in favour of asking where the window ended up.\nOnly meaningful once a move has settled: during a drag the window server does not commit until the mouse button is released, so this reports the *old* Space right up until the drop.",
+        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.\n * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.",
         "name": "windowIsOn",
-        "notes": [],
+        "notes": [
+          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
+          " * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released."
+        ],
         "parameters": [
           " * win - an `hs.window` object",
           " * spaceId - the integer id of a Space",
@@ -20,9 +23,7 @@
         ],
         "returns": [
           " * `true` if the window is on that Space, `false` if it is not or cannot be determined",
-          "",
-          "The Spoon's only source of truth about whether a move worked. `hs.spaces.moveWindowToSpace()` returns `true` unconditionally and cannot check what the window server did, so its result is ignored in favour of asking where the window ended up.",
-          "Only meaningful once a move has settled: during a drag the window server does not commit until the mouse button is released, so this reports the *old* Space right up until the drop."
+          ""
         ],
         "signature": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "stripped_doc": [
@@ -34,17 +35,18 @@
       {
         "def": "SummonWindow:abortYabai() -> self",
         "desc": "Kills any yabai commands in flight and abandons whatever they were part of.",
-        "doc": "Kills any yabai commands in flight and abandons whatever they were part of.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalled from `SummonWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the move ladder on into a drag nobody asked for.",
+        "doc": "Kills any yabai commands in flight and abandons whatever they were part of.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, so that a late answer cannot continue a summon.",
         "name": "abortYabai",
-        "notes": [],
+        "notes": [
+          " * `SummonWindow:stop()` calls this, so that a late answer cannot continue a summon."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Called from `SummonWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the move ladder on into a drag nobody asked for."
+          ""
         ],
         "signature": "SummonWindow:abortYabai() -> self",
         "stripped_doc": [
@@ -56,9 +58,11 @@
       {
         "def": "SummonWindow:refreshYabai([force], [done]) -> self",
         "desc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.",
-        "doc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.\n\nParameters:\n * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`\n * done - Optional function called with `true` when both lists were read, `false` otherwise\n\nReturns:\n * The SummonWindow object\n\nWhen yabai is off or not installed, `done` is called immediately and synchronously with `false`, which keeps every caller's behaviour identical to what it was before yabai existed.",
+        "doc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.\n\nParameters:\n * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`\n * done - Optional function called with `true` when both lists were read, `false` otherwise\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * When yabai is off or not installed, `done` is called at once with `false`.",
         "name": "refreshYabai",
-        "notes": [],
+        "notes": [
+          " * When yabai is off or not installed, `done` is called at once with `false`."
+        ],
         "parameters": [
           " * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`",
           " * done - Optional function called with `true` when both lists were read, `false` otherwise",
@@ -66,8 +70,7 @@
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "When yabai is off or not installed, `done` is called immediately and synchronously with `false`, which keeps every caller's behaviour identical to what it was before yabai existed."
+          ""
         ],
         "signature": "SummonWindow:refreshYabai([force], [done]) -> self",
         "stripped_doc": [
@@ -79,19 +82,20 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nNotes:\n * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
         "name": "candidates",
-        "notes": [],
+        "notes": [
+          " * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.",
+          " * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.",
+          " * The menubar menu passes `deep = false`, because the sweep can take seconds."
+        ],
         "parameters": [
           " * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call",
           ""
         ],
         "returns": [
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
-          "",
-          "Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.",
-          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.",
-          "The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep."
+          ""
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
         "stripped_doc": [
@@ -103,17 +107,18 @@
       {
         "def": "SummonWindow:abortDrag() -> self",
         "desc": "Releases the mouse button and abandons any drag in progress.",
-        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalled from `SummonWindow:stop()`. A config reload part-way through a drag would otherwise collect the timers that hold the sequence together and leave the button down with nothing left to release it.",
+        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.",
         "name": "abortDrag",
-        "notes": [],
+        "notes": [
+          " * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Called from `SummonWindow:stop()`. A config reload part-way through a drag would otherwise collect the timers that hold the sequence together and leave the button down with nothing left to release it."
+          ""
         ],
         "signature": "SummonWindow:abortDrag() -> self",
         "stripped_doc": [
@@ -125,18 +130,19 @@
       {
         "def": "SummonWindow:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nDeliberately starts nothing. The menubar item, the chooser and the window filter all belong to `SummonWindow:start()`.\nIt is also deliberately empty rather than re-initialising state. The declarations above already run on a freshly loaded object, and `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load -- so clearing state here would strand a chooser or menubar item that is already live.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Deliberately starts nothing. The menubar item, the chooser and the window filter all belong to `SummonWindow:start()`.",
-          "It is also deliberately empty rather than re-initialising state. The declarations above already run on a freshly loaded object, and `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load -- so clearing state here would strand a chooser or menubar item that is already live."
+          ""
         ],
         "signature": "SummonWindow:init() -> self",
         "stripped_doc": [
@@ -148,19 +154,20 @@
       {
         "def": "SummonWindow:start() -> self",
         "desc": "Adds the menubar item and begins tracking windows across Spaces.",
-        "doc": "Adds the menubar item and begins tracking windows across Spaces.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalling this on an already-started Spoon restarts it cleanly.\nNothing polls and no timer runs. The window list is built on demand, when the chooser opens or the menu is pulled down.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Adds the menubar item and begins tracking windows across Spaces.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * No timer runs while the Spoon is idle. The window list is built when the chooser or the menu opens.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * No timer runs while the Spoon is idle. The window list is built when the chooser or the menu opens.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "Nothing polls and no timer runs. The window list is built on demand, when the chooser opens or the menu is pulled down.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "SummonWindow:start() -> self",
         "stripped_doc": [
@@ -172,17 +179,18 @@
       {
         "def": "SummonWindow:stop() -> self",
         "desc": "Removes the menubar item, destroys the chooser and drops the window filter.",
-        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nAny hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "SummonWindow:stop() -> self",
         "stripped_doc": [
@@ -194,9 +202,11 @@
       {
         "def": "SummonWindow:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for SummonWindow.",
-        "doc": "Binds hotkeys for SummonWindow.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * summon - Show the window chooser, or hide it if it is already showing\n\nReturns:\n * The SummonWindow object\n\nFor example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`",
+        "doc": "Binds hotkeys for SummonWindow.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * summon - Show the window chooser, or hide it if it is already showing\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * summon - Show the window chooser, or hide it if it is already showing",
@@ -204,8 +214,7 @@
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`"
+          ""
         ],
         "signature": "SummonWindow:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -217,18 +226,19 @@
       {
         "def": "SummonWindow:show() -> self",
         "desc": "Opens the chooser, listing every window on another Space.",
-        "doc": "Opens the chooser, listing every window on another Space.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nRefuses to open while you are on a fullscreen Space, because the window server will not accept a window moved into one.\nWhen yabai is in use the chooser opens a few milliseconds late, because it waits for a current window list rather than showing a cached one. Without yabai it opens synchronously, exactly as it always did.",
+        "doc": "Opens the chooser, listing every window on another Space.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Refuses to open on a fullscreen Space, because macOS does not accept a window into one.\n * With yabai, the chooser opens after a short wait for a new window list.",
         "name": "show",
-        "notes": [],
+        "notes": [
+          " * Refuses to open on a fullscreen Space, because macOS does not accept a window into one.",
+          " * With yabai, the chooser opens after a short wait for a new window list."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Refuses to open while you are on a fullscreen Space, because the window server will not accept a window moved into one.",
-          "When yabai is in use the chooser opens a few milliseconds late, because it waits for a current window list rather than showing a cached one. Without yabai it opens synchronously, exactly as it always did."
+          ""
         ],
         "signature": "SummonWindow:show() -> self",
         "stripped_doc": [
@@ -259,22 +269,23 @@
       },
       {
         "def": "SummonWindow:toggle() -> self",
-        "desc": "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.",
-        "doc": "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nIf the last summon failed and left an offer to jump to that window's Space, pressing the hotkey again within `SummonWindow.gotoGraceSeconds` takes the offer instead of reopening the chooser. The offer is consumed either way, so a third press behaves normally.",
+        "desc": "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.",
+        "doc": "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * After a failed summon, a second press within `SummonWindow.gotoGraceSeconds` goes to the window instead of opening the chooser. This works once per failed summon.",
         "name": "toggle",
-        "notes": [],
+        "notes": [
+          " * After a failed summon, a second press within `SummonWindow.gotoGraceSeconds` goes to the window instead of opening the chooser. This works once per failed summon."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "If the last summon failed and left an offer to jump to that window's Space, pressing the hotkey again within `SummonWindow.gotoGraceSeconds` takes the offer instead of reopening the chooser. The offer is consumed either way, so a third press behaves normally."
+          ""
         ],
         "signature": "SummonWindow:toggle() -> self",
         "stripped_doc": [
-          "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.",
+          "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.",
           ""
         ],
         "type": "Method"
@@ -282,18 +293,19 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nThe id must have come from a `SummonWindow:candidates()` pass, since everything known about the window is looked up in the maps that call builds. Windows on other Spaces cannot be recovered from an id alone.\nTries every rung of the move ladder in turn -- yabai, then the native window server call, then dragging -- stopping at the first one whose result can be *verified*. A window only yabai could see has no `hs.window` behind it, so for that window the ladder is one rung long.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
-        "notes": [],
+        "notes": [
+          " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
+          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
+        ],
         "parameters": [
           " * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "The id must have come from a `SummonWindow:candidates()` pass, since everything known about the window is looked up in the maps that call builds. Windows on other Spaces cannot be recovered from an id alone.",
-          "Tries every rung of the move ladder in turn -- yabai, then the native window server call, then dragging -- stopping at the first one whose result can be *verified*. A window only yabai could see has no `hs.window` behind it, so for that window the ladder is one rung long."
+          ""
         ],
         "signature": "SummonWindow:summonById(winId) -> self",
         "stripped_doc": [
@@ -304,45 +316,47 @@
       },
       {
         "def": "SummonWindow:diagnose() -> string",
-        "desc": "Reports what each window source can actually see, and why any given window is or is not offered.",
-        "doc": "Reports what each window source can actually see, and why any given window is or is not offered.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nRun this first if the list comes up empty. The line that matters is the per-source count of windows found on *other* Spaces: if both sources report zero while windows plainly exist elsewhere, macOS is hiding them from Accessibility and no amount of filtering will help.\nEach listed window is tagged with the source that found it -- `filter`, `ax`, or both -- which shows whether `SummonWindow.deepScan` is earning its keep on this machine.",
+        "desc": "Reports which windows each source finds, and why a window is or is not listed.",
+        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.",
         "name": "diagnose",
-        "notes": [],
+        "notes": [
+          " * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.",
+          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The report text, which is also printed to the Console",
-          "",
-          "Run this first if the list comes up empty. The line that matters is the per-source count of windows found on *other* Spaces: if both sources report zero while windows plainly exist elsewhere, macOS is hiding them from Accessibility and no amount of filtering will help.",
-          "Each listed window is tagged with the source that found it -- `filter`, `ax`, or both -- which shows whether `SummonWindow.deepScan` is earning its keep on this machine."
+          ""
         ],
         "signature": "SummonWindow:diagnose() -> string",
         "stripped_doc": [
-          "Reports what each window source can actually see, and why any given window is or is not offered.",
+          "Reports which windows each source finds, and why a window is or is not listed.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "SummonWindow:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\n`yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
-          "",
-          "`yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that."
+          ""
         ],
         "signature": "SummonWindow:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -366,7 +380,7 @@
       {
         "def": "SummonWindow.deepScan",
         "desc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.",
-        "doc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.\n\nThe window filter only knows about Spaces it has witnessed, so after a config reload it can be blind to windows you have not visited. The sweep asks every application directly, and the two sources are unioned.\nSet to `false` if the sweep proves slow on a machine with very many windows; the list is then limited to what the filter has learned.",
+        "doc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.\n\nThe window filter knows only the Spaces you have visited since the last reload. The sweep asks every app directly, and the list combines both results.\nSet this to `false` if the sweep is slow with very many windows. The list then shows only what the filter knows.",
         "name": "deepScan",
         "notes": [],
         "parameters": [],
@@ -375,15 +389,15 @@
         "stripped_doc": [
           "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.",
           "",
-          "The window filter only knows about Spaces it has witnessed, so after a config reload it can be blind to windows you have not visited. The sweep asks every application directly, and the two sources are unioned.",
-          "Set to `false` if the sweep proves slow on a machine with very many windows; the list is then limited to what the filter has learned."
+          "The window filter knows only the Spaces you have visited since the last reload. The sweep asks every app directly, and the list combines both results.",
+          "Set this to `false` if the sweep is slow with very many windows. The list then shows only what the filter knows."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.includeMinimized",
         "desc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
-        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nWithout yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.",
+        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nSummoning a minimized window also takes it out of the Dock.\nWithout yabai this needs `SummonWindow.deepScan`, because the window filter does not report minimized windows.",
         "name": "includeMinimized",
         "notes": [],
         "parameters": [],
@@ -392,15 +406,15 @@
         "stripped_doc": [
           "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
           "",
-          "When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.",
-          "Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows."
+          "Summoning a minimized window also takes it out of the Dock.",
+          "Without yabai this needs `SummonWindow.deepScan`, because the window filter does not report minimized windows."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useMissionControlNames",
         "desc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.",
-        "doc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.\n\nReading them requires `hs.spaces.missionControlSpaceNames()`, which physically opens and closes Mission Control on every call -- far too intrusive per list build, so the default derives `Space N` from position instead.",
+        "doc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.\n\nReading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead.",
         "name": "useMissionControlNames",
         "notes": [],
         "parameters": [],
@@ -409,14 +423,14 @@
         "stripped_doc": [
           "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.",
           "",
-          "Reading them requires `hs.spaces.missionControlSpaceNames()`, which physically opens and closes Mission Control on every call -- far too intrusive per list build, so the default derives `Space N` from position instead."
+          "Reading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nThe drag focuses the window either way, because it has to raise it to pick it up.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nA drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
@@ -425,7 +439,7 @@
         "stripped_doc": [
           "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
           "",
-          "The drag focuses the window either way, because it has to raise it to pick it up."
+          "A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up."
         ],
         "type": "Variable"
       },
@@ -459,17 +473,17 @@
       },
       {
         "def": "SummonWindow.titleMax",
-        "desc": "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.",
-        "doc": "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.\n\nThe chooser is not truncated; it is searchable, and its rows wrap on their own.",
+        "desc": "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.",
+        "doc": "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.\n\nChooser rows are not truncated.",
         "name": "titleMax",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.titleMax",
         "stripped_doc": [
-          "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.",
+          "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.",
           "",
-          "The chooser is not truncated; it is searchable, and its rows wrap on their own."
+          "Chooser rows are not truncated."
         ],
         "type": "Variable"
       },
@@ -490,7 +504,7 @@
       {
         "def": "SummonWindow.menubarTitle",
         "desc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.",
-        "doc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.\n\nSF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.\nThey are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.",
+        "doc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.\n\nThe default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.\nTo use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.",
         "name": "menubarTitle",
         "notes": [],
         "parameters": [],
@@ -499,15 +513,15 @@
         "stripped_doc": [
           "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.",
           "",
-          "SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.",
-          "They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box."
+          "The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.",
+          "To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.menubarFont",
         "desc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
-        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.",
+        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set, so the title follows the light and dark appearance of the menubar.",
         "name": "menubarFont",
         "notes": [],
         "parameters": [],
@@ -516,14 +530,14 @@
         "stripped_doc": [
           "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
           "",
-          "No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own."
+          "No colour is set, so the title follows the light and dark appearance of the menubar."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.\nVersion 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.\nAn absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -532,18 +546,18 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.",
-          "Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.",
-          "An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
-          "yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.",
-          "A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window."
+          "yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "",
+          "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
+          "",
+          "If yabai is missing, the Spoon goes on to the next method and reports no error."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiPath",
         "desc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.",
-        "doc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.\n\n`hs.task` cannot search `PATH`, and handing the search to a shell would be worse than useless: Hammerspoon inherits launchd's environment rather than your login shell's, so `command -v yabai` would miss on exactly the machines where a shell rc file put it on the path. A short list of install prefixes is probed instead.\nSet this if yabai lives somewhere unusual. Unlike a failed probe, a path set here that is not executable is a config mistake, and is warned about once.",
+        "doc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.\n\nThe Spoon checks a short list of install locations, because `hs.task` cannot search `PATH`. Set this if yabai is somewhere else. If the path is not an executable file, the Console shows one warning.",
         "name": "yabaiPath",
         "notes": [],
         "parameters": [],
@@ -552,15 +566,14 @@
         "stripped_doc": [
           "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.",
           "",
-          "`hs.task` cannot search `PATH`, and handing the search to a shell would be worse than useless: Hammerspoon inherits launchd's environment rather than your login shell's, so `command -v yabai` would miss on exactly the machines where a shell rc file put it on the path. A short list of install prefixes is probed instead.",
-          "Set this if yabai lives somewhere unusual. Unlike a failed probe, a path set here that is not executable is a config mistake, and is warned about once."
+          "The Spoon checks a short list of install locations, because `hs.task` cannot search `PATH`. Set this if yabai is somewhere else. If the path is not an executable file, the Console shows one warning."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiTimeout",
         "desc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.",
-        "doc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.\n\n`yabai -m ...` is a thin client over a unix socket, and every command here takes single-digit milliseconds when the server is healthy. This exists only so a wedged server cannot hold a summon open forever; reaching it means something is wrong elsewhere.",
+        "doc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.\n\nA working yabai answers within milliseconds. This limit stops a hung yabai from blocking a summon.",
         "name": "yabaiTimeout",
         "notes": [],
         "parameters": [],
@@ -569,30 +582,30 @@
         "stripped_doc": [
           "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.",
           "",
-          "`yabai -m ...` is a thin client over a unix socket, and every command here takes single-digit milliseconds when the server is healthy. This exists only so a wedged server cannot hold a summon open forever; reaching it means something is wrong elsewhere."
+          "A working yabai answers within milliseconds. This limit stops a hung yabai from blocking a summon."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiVerifyTimeout",
-        "desc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
-        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.",
+        "desc": "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.",
+        "doc": "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.\n\nyabai can report success for a move that did not happen, so the Spoon checks the window itself.",
         "name": "yabaiVerifyTimeout",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.yabaiVerifyTimeout",
         "stripped_doc": [
-          "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
+          "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.",
           "",
-          "yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are."
+          "yabai can report success for a move that did not happen, so the Spoon checks the window itself."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiCacheSeconds",
         "desc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.",
-        "doc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.\n\nOnly the window list is served from this cache, and only for the menubar menu, since `hs.menubar` demands its table synchronously. The chooser refreshes before it opens, and a move never uses a cached Space list: Mission Control indices renumber whenever a Space is created or dragged, and a stale one would not fail, it would move the window to the wrong Space.",
+        "doc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.\n\nOnly the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space.",
         "name": "yabaiCacheSeconds",
         "notes": [],
         "parameters": [],
@@ -601,48 +614,48 @@
         "stripped_doc": [
           "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.",
           "",
-          "Only the window list is served from this cache, and only for the menubar menu, since `hs.menubar` demands its table synchronously. The chooser refreshes before it opens, and a move never uses a cached Space list: Mission Control indices renumber whenever a Space is created or dragged, and a stale one would not fail, it would move the window to the wrong Space."
+          "Only the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.dragFallback",
-        "desc": "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.",
-        "doc": "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.\n\n`hs.spaces.moveWindowToSpace()` does nothing on macOS 15 and later, so without yabai this is not a fallback but the only thing that works. It is still tried last, being the only rung that borrows the pointer and slides the screen about.\nA window can only be picked up while it is on the visible Space, so a drag is a round trip: walk to the window, take hold of its titlebar, walk back still holding it. Expect roughly a second and some Space animation.\nSingle display only. Dragging between Spaces on different screens does not work, and is refused rather than attempted.",
+        "desc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
+        "doc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.\n\nA drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.\n\nIn tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.",
         "name": "dragFallback",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.dragFallback",
         "stripped_doc": [
-          "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.",
+          "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
           "",
-          "`hs.spaces.moveWindowToSpace()` does nothing on macOS 15 and later, so without yabai this is not a fallback but the only thing that works. It is still tried last, being the only rung that borrows the pointer and slides the screen about.",
-          "A window can only be picked up while it is on the visible Space, so a drag is a round trip: walk to the window, take hold of its titlebar, walk back still holding it. Expect roughly a second and some Space animation.",
-          "Single display only. Dragging between Spaces on different screens does not work, and is refused rather than attempted."
+          "A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.",
+          "",
+          "In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.gotoGraceSeconds",
-        "desc": "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.",
-        "doc": "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.\n\nWhen a window cannot be moved, pressing the hotkey again within this window of time goes to that Space instead of reopening the chooser. Doing nothing lets the offer lapse, so the hotkey never does something surprising later.",
+        "desc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.",
+        "doc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.\n\nAfter a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual.",
         "name": "gotoGraceSeconds",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.gotoGraceSeconds",
         "stripped_doc": [
-          "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.",
+          "Seconds during which you can go to a window that could not be moved. Defaults to `4`.",
           "",
-          "When a window cannot be moved, pressing the hotkey again within this window of time goes to that Space instead of reopening the chooser. Doing nothing lets the offer lapse, so the hotkey never does something surprising later."
+          "After a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useFnModifier",
         "desc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`, and the macOS matcher for \"Move left/right a space\" checks the whole modifier mask, so a synthetic ctrl+arrow without `fn` is silently ignored on some systems. Turn this off only if Space switches start firing twice.",
+        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.",
         "name": "useFnModifier",
         "notes": [],
         "parameters": [],
@@ -651,14 +664,14 @@
         "stripped_doc": [
           "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
           "",
-          "Real arrow keys set `NSEventModifierFlagFunction`, and the macOS matcher for \"Move left/right a space\" checks the whole modifier mask, so a synthetic ctrl+arrow without `fn` is silently ignored on some systems. Turn this off only if Space switches start firing twice."
+          "Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.dragTiming",
         "desc": "Delays in seconds between the stages of a drag.",
-        "doc": "Delays in seconds between the stages of a drag.\n\nHand-tuned against a gesture macOS never intended to be synthesised. Raise `hopTimeout` first if Space traversal is unreliable on a slow machine, then `preRelease` if windows are dropped before they land.",
+        "doc": "Delays in seconds between the stages of a drag.\n\nIf switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.",
         "name": "dragTiming",
         "notes": [],
         "parameters": [],
@@ -667,13 +680,13 @@
         "stripped_doc": [
           "Delays in seconds between the stages of a drag.",
           "",
-          "Hand-tuned against a gesture macOS never intended to be synthesised. Raise `hopTimeout` first if Space traversal is unreliable on a slow machine, then `preRelease` if windows are dropped before they land."
+          "If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults."
         ],
         "type": "Variable"
       }
     ],
     "desc": "Brings a window from another Mission Control Space to the one you are on.",
-    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS offers no way to pull a window towards you: if it is on Space 3 and you are on\nSpace 1, the only choices are to navigate away or to drag it around inside Mission\nControl. A hotkey or menubar click here lists every window living on some other Space,\nand picking one moves it to you without ever leaving the Space you are on.\n\nTwo hard parts. The first is *enumerating* windows that macOS Accessibility hides from a\nprocess not looking at them; see `SummonWindow.deepScan`, `SummonWindow.useYabai` and\n`SummonWindow:diagnose()`.\n\nThe second is the move. `hs.spaces.moveWindowToSpace()` is a **silent no-op on macOS 15\nand later** -- Apple gutted the private window server calls behind it, and the survivors\ncheck that the caller owns the window or is the Dock -- and it still returns `true`\n(Hammerspoon issue #3698, open since 2024). So a move is attempted three ways in turn and\nevery one is verified against where the window actually ended up, because all three lie:\nyabai first, which still has a way to ask that the window server grants; the native call\nsecond, kept for the day it works again; and physically dragging the window across last.\n\nFullscreen and tiled windows are never listed. They live in their own managed Space and the\nwindow server refuses to move windows out of one, so listing them would only produce rows\nthat fail when clicked. Windows on another display are listed, but only yabai can bring one\nover on macOS 15 and later, because a drag stays on one display.",
+    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS has no command that pulls a window towards you. This Spoon lists the windows on your other\nSpaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.\n\nIt tries three methods in turn, and checks where the window ended up after each one:\n\n1. yabai, when it is installed.\n2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since\n   macOS 15 (Hammerspoon issue #3698).\n3. A simulated drag across Spaces. In tests on macOS 27.4, the window stayed behind.\n\nWithout yabai, summoning therefore fails on macOS 27.4. After a failure, press the hotkey again\nto go to the window instead.\n\nmacOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.\nSee `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.\n\nFullscreen and tiled windows are not listed, because macOS does not let them leave their Space.\nWindows on another display are listed, but since macOS 15 only yabai can move them.",
     "items": [
       {
         "def": "SummonWindow.chooserRows",
@@ -706,7 +719,7 @@
       {
         "def": "SummonWindow.deepScan",
         "desc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.",
-        "doc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.\n\nThe window filter only knows about Spaces it has witnessed, so after a config reload it can be blind to windows you have not visited. The sweep asks every application directly, and the two sources are unioned.\nSet to `false` if the sweep proves slow on a machine with very many windows; the list is then limited to what the filter has learned.",
+        "doc": "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.\n\nThe window filter knows only the Spaces you have visited since the last reload. The sweep asks every app directly, and the list combines both results.\nSet this to `false` if the sweep is slow with very many windows. The list then shows only what the filter knows.",
         "name": "deepScan",
         "notes": [],
         "parameters": [],
@@ -715,33 +728,33 @@
         "stripped_doc": [
           "Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.",
           "",
-          "The window filter only knows about Spaces it has witnessed, so after a config reload it can be blind to windows you have not visited. The sweep asks every application directly, and the two sources are unioned.",
-          "Set to `false` if the sweep proves slow on a machine with very many windows; the list is then limited to what the filter has learned."
+          "The window filter knows only the Spaces you have visited since the last reload. The sweep asks every app directly, and the list combines both results.",
+          "Set this to `false` if the sweep is slow with very many windows. The list then shows only what the filter knows."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.dragFallback",
-        "desc": "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.",
-        "doc": "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.\n\n`hs.spaces.moveWindowToSpace()` does nothing on macOS 15 and later, so without yabai this is not a fallback but the only thing that works. It is still tried last, being the only rung that borrows the pointer and slides the screen about.\nA window can only be picked up while it is on the visible Space, so a drag is a round trip: walk to the window, take hold of its titlebar, walk back still holding it. Expect roughly a second and some Space animation.\nSingle display only. Dragging between Spaces on different screens does not work, and is refused rather than attempted.",
+        "desc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
+        "doc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.\n\nA drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.\n\nIn tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.",
         "name": "dragFallback",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.dragFallback",
         "stripped_doc": [
-          "Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.",
+          "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
           "",
-          "`hs.spaces.moveWindowToSpace()` does nothing on macOS 15 and later, so without yabai this is not a fallback but the only thing that works. It is still tried last, being the only rung that borrows the pointer and slides the screen about.",
-          "A window can only be picked up while it is on the visible Space, so a drag is a round trip: walk to the window, take hold of its titlebar, walk back still holding it. Expect roughly a second and some Space animation.",
-          "Single display only. Dragging between Spaces on different screens does not work, and is refused rather than attempted."
+          "A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.",
+          "",
+          "In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.dragTiming",
         "desc": "Delays in seconds between the stages of a drag.",
-        "doc": "Delays in seconds between the stages of a drag.\n\nHand-tuned against a gesture macOS never intended to be synthesised. Raise `hopTimeout` first if Space traversal is unreliable on a slow machine, then `preRelease` if windows are dropped before they land.",
+        "doc": "Delays in seconds between the stages of a drag.\n\nIf switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.",
         "name": "dragTiming",
         "notes": [],
         "parameters": [],
@@ -750,14 +763,14 @@
         "stripped_doc": [
           "Delays in seconds between the stages of a drag.",
           "",
-          "Hand-tuned against a gesture macOS never intended to be synthesised. Raise `hopTimeout` first if Space traversal is unreliable on a slow machine, then `preRelease` if windows are dropped before they land."
+          "If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nThe drag focuses the window either way, because it has to raise it to pick it up.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nA drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
@@ -766,30 +779,30 @@
         "stripped_doc": [
           "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
           "",
-          "The drag focuses the window either way, because it has to raise it to pick it up."
+          "A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.gotoGraceSeconds",
-        "desc": "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.",
-        "doc": "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.\n\nWhen a window cannot be moved, pressing the hotkey again within this window of time goes to that Space instead of reopening the chooser. Doing nothing lets the offer lapse, so the hotkey never does something surprising later.",
+        "desc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.",
+        "doc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.\n\nAfter a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual.",
         "name": "gotoGraceSeconds",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.gotoGraceSeconds",
         "stripped_doc": [
-          "How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.",
+          "Seconds during which you can go to a window that could not be moved. Defaults to `4`.",
           "",
-          "When a window cannot be moved, pressing the hotkey again within this window of time goes to that Space instead of reopening the chooser. Doing nothing lets the offer lapse, so the hotkey never does something surprising later."
+          "After a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.includeMinimized",
         "desc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
-        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nWithout yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.",
+        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nSummoning a minimized window also takes it out of the Dock.\nWithout yabai this needs `SummonWindow.deepScan`, because the window filter does not report minimized windows.",
         "name": "includeMinimized",
         "notes": [],
         "parameters": [],
@@ -798,8 +811,8 @@
         "stripped_doc": [
           "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
           "",
-          "When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.",
-          "Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows."
+          "Summoning a minimized window also takes it out of the Dock.",
+          "Without yabai this needs `SummonWindow.deepScan`, because the window filter does not report minimized windows."
         ],
         "type": "Variable"
       },
@@ -820,7 +833,7 @@
       {
         "def": "SummonWindow.menubarFont",
         "desc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
-        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.",
+        "doc": "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.\n\nNo colour is set, so the title follows the light and dark appearance of the menubar.",
         "name": "menubarFont",
         "notes": [],
         "parameters": [],
@@ -829,14 +842,14 @@
         "stripped_doc": [
           "Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.",
           "",
-          "No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own."
+          "No colour is set, so the title follows the light and dark appearance of the menubar."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.menubarTitle",
         "desc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.",
-        "doc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.\n\nSF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.\nThey are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.",
+        "doc": "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.\n\nThe default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.\nTo use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.",
         "name": "menubarTitle",
         "notes": [],
         "parameters": [],
@@ -845,8 +858,8 @@
         "stripped_doc": [
           "Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.",
           "",
-          "SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.",
-          "They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box."
+          "The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.",
+          "To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name."
         ],
         "type": "Variable"
       },
@@ -866,24 +879,24 @@
       },
       {
         "def": "SummonWindow.titleMax",
-        "desc": "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.",
-        "doc": "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.\n\nThe chooser is not truncated; it is searchable, and its rows wrap on their own.",
+        "desc": "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.",
+        "doc": "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.\n\nChooser rows are not truncated.",
         "name": "titleMax",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.titleMax",
         "stripped_doc": [
-          "Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.",
+          "Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.",
           "",
-          "The chooser is not truncated; it is searchable, and its rows wrap on their own."
+          "Chooser rows are not truncated."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useFnModifier",
         "desc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`, and the macOS matcher for \"Move left/right a space\" checks the whole modifier mask, so a synthetic ctrl+arrow without `fn` is silently ignored on some systems. Turn this off only if Space switches start firing twice.",
+        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.",
         "name": "useFnModifier",
         "notes": [],
         "parameters": [],
@@ -892,14 +905,14 @@
         "stripped_doc": [
           "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
           "",
-          "Real arrow keys set `NSEventModifierFlagFunction`, and the macOS matcher for \"Move left/right a space\" checks the whole modifier mask, so a synthetic ctrl+arrow without `fn` is silently ignored on some systems. Turn this off only if Space switches start firing twice."
+          "Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useMissionControlNames",
         "desc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.",
-        "doc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.\n\nReading them requires `hs.spaces.missionControlSpaceNames()`, which physically opens and closes Mission Control on every call -- far too intrusive per list build, so the default derives `Space N` from position instead.",
+        "doc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.\n\nReading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead.",
         "name": "useMissionControlNames",
         "notes": [],
         "parameters": [],
@@ -908,14 +921,14 @@
         "stripped_doc": [
           "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.",
           "",
-          "Reading them requires `hs.spaces.missionControlSpaceNames()`, which physically opens and closes Mission Control on every call -- far too intrusive per list build, so the default derives `Space N` from position instead."
+          "Reading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.\nVersion 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.\nAn absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -924,18 +937,18 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.",
-          "Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.",
-          "An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
-          "yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.",
-          "A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window."
+          "yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "",
+          "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
+          "",
+          "If yabai is missing, the Spoon goes on to the next method and reports no error."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiCacheSeconds",
         "desc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.",
-        "doc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.\n\nOnly the window list is served from this cache, and only for the menubar menu, since `hs.menubar` demands its table synchronously. The chooser refreshes before it opens, and a move never uses a cached Space list: Mission Control indices renumber whenever a Space is created or dragged, and a stale one would not fail, it would move the window to the wrong Space.",
+        "doc": "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.\n\nOnly the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space.",
         "name": "yabaiCacheSeconds",
         "notes": [],
         "parameters": [],
@@ -944,14 +957,14 @@
         "stripped_doc": [
           "How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.",
           "",
-          "Only the window list is served from this cache, and only for the menubar menu, since `hs.menubar` demands its table synchronously. The chooser refreshes before it opens, and a move never uses a cached Space list: Mission Control indices renumber whenever a Space is created or dragged, and a stale one would not fail, it would move the window to the wrong Space."
+          "Only the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiPath",
         "desc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.",
-        "doc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.\n\n`hs.task` cannot search `PATH`, and handing the search to a shell would be worse than useless: Hammerspoon inherits launchd's environment rather than your login shell's, so `command -v yabai` would miss on exactly the machines where a shell rc file put it on the path. A short list of install prefixes is probed instead.\nSet this if yabai lives somewhere unusual. Unlike a failed probe, a path set here that is not executable is a config mistake, and is warned about once.",
+        "doc": "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.\n\nThe Spoon checks a short list of install locations, because `hs.task` cannot search `PATH`. Set this if yabai is somewhere else. If the path is not an executable file, the Console shows one warning.",
         "name": "yabaiPath",
         "notes": [],
         "parameters": [],
@@ -960,15 +973,14 @@
         "stripped_doc": [
           "Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.",
           "",
-          "`hs.task` cannot search `PATH`, and handing the search to a shell would be worse than useless: Hammerspoon inherits launchd's environment rather than your login shell's, so `command -v yabai` would miss on exactly the machines where a shell rc file put it on the path. A short list of install prefixes is probed instead.",
-          "Set this if yabai lives somewhere unusual. Unlike a failed probe, a path set here that is not executable is a config mistake, and is warned about once."
+          "The Spoon checks a short list of install locations, because `hs.task` cannot search `PATH`. Set this if yabai is somewhere else. If the path is not an executable file, the Console shows one warning."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiTimeout",
         "desc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.",
-        "doc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.\n\n`yabai -m ...` is a thin client over a unix socket, and every command here takes single-digit milliseconds when the server is healthy. This exists only so a wedged server cannot hold a summon open forever; reaching it means something is wrong elsewhere.",
+        "doc": "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.\n\nA working yabai answers within milliseconds. This limit stops a hung yabai from blocking a summon.",
         "name": "yabaiTimeout",
         "notes": [],
         "parameters": [],
@@ -977,40 +989,41 @@
         "stripped_doc": [
           "How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.",
           "",
-          "`yabai -m ...` is a thin client over a unix socket, and every command here takes single-digit milliseconds when the server is healthy. This exists only so a wedged server cannot hold a summon open forever; reaching it means something is wrong elsewhere."
+          "A working yabai answers within milliseconds. This limit stops a hung yabai from blocking a summon."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow.yabaiVerifyTimeout",
-        "desc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
-        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.",
+        "desc": "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.",
+        "doc": "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.\n\nyabai can report success for a move that did not happen, so the Spoon checks the window itself.",
         "name": "yabaiVerifyTimeout",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.yabaiVerifyTimeout",
         "stripped_doc": [
-          "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
+          "Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.",
           "",
-          "yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are."
+          "yabai can report success for a move that did not happen, so the Spoon checks the window itself."
         ],
         "type": "Variable"
       },
       {
         "def": "SummonWindow:abortDrag() -> self",
         "desc": "Releases the mouse button and abandons any drag in progress.",
-        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalled from `SummonWindow:stop()`. A config reload part-way through a drag would otherwise collect the timers that hold the sequence together and leave the button down with nothing left to release it.",
+        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.",
         "name": "abortDrag",
-        "notes": [],
+        "notes": [
+          " * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Called from `SummonWindow:stop()`. A config reload part-way through a drag would otherwise collect the timers that hold the sequence together and leave the button down with nothing left to release it."
+          ""
         ],
         "signature": "SummonWindow:abortDrag() -> self",
         "stripped_doc": [
@@ -1022,17 +1035,18 @@
       {
         "def": "SummonWindow:abortYabai() -> self",
         "desc": "Kills any yabai commands in flight and abandons whatever they were part of.",
-        "doc": "Kills any yabai commands in flight and abandons whatever they were part of.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalled from `SummonWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the move ladder on into a drag nobody asked for.",
+        "doc": "Kills any yabai commands in flight and abandons whatever they were part of.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, so that a late answer cannot continue a summon.",
         "name": "abortYabai",
-        "notes": [],
+        "notes": [
+          " * `SummonWindow:stop()` calls this, so that a late answer cannot continue a summon."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Called from `SummonWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the move ladder on into a drag nobody asked for."
+          ""
         ],
         "signature": "SummonWindow:abortYabai() -> self",
         "stripped_doc": [
@@ -1044,9 +1058,11 @@
       {
         "def": "SummonWindow:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for SummonWindow.",
-        "doc": "Binds hotkeys for SummonWindow.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * summon - Show the window chooser, or hide it if it is already showing\n\nReturns:\n * The SummonWindow object\n\nFor example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`",
+        "doc": "Binds hotkeys for SummonWindow.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * summon - Show the window chooser, or hide it if it is already showing\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * summon - Show the window chooser, or hide it if it is already showing",
@@ -1054,8 +1070,7 @@
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "For example: `spoon.SummonWindow:bindHotkeys({ summon = { { \"cmd\", \"alt\", \"shift\" }, \"S\" } })`"
+          ""
         ],
         "signature": "SummonWindow:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -1067,19 +1082,20 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nNotes:\n * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
         "name": "candidates",
-        "notes": [],
+        "notes": [
+          " * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.",
+          " * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.",
+          " * The menubar menu passes `deep = false`, because the sweep can take seconds."
+        ],
         "parameters": [
           " * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call",
           ""
         ],
         "returns": [
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
-          "",
-          "Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.",
-          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.",
-          "The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep."
+          ""
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
         "stripped_doc": [
@@ -1090,23 +1106,24 @@
       },
       {
         "def": "SummonWindow:diagnose() -> string",
-        "desc": "Reports what each window source can actually see, and why any given window is or is not offered.",
-        "doc": "Reports what each window source can actually see, and why any given window is or is not offered.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nRun this first if the list comes up empty. The line that matters is the per-source count of windows found on *other* Spaces: if both sources report zero while windows plainly exist elsewhere, macOS is hiding them from Accessibility and no amount of filtering will help.\nEach listed window is tagged with the source that found it -- `filter`, `ax`, or both -- which shows whether `SummonWindow.deepScan` is earning its keep on this machine.",
+        "desc": "Reports which windows each source finds, and why a window is or is not listed.",
+        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.",
         "name": "diagnose",
-        "notes": [],
+        "notes": [
+          " * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.",
+          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The report text, which is also printed to the Console",
-          "",
-          "Run this first if the list comes up empty. The line that matters is the per-source count of windows found on *other* Spaces: if both sources report zero while windows plainly exist elsewhere, macOS is hiding them from Accessibility and no amount of filtering will help.",
-          "Each listed window is tagged with the source that found it -- `filter`, `ax`, or both -- which shows whether `SummonWindow.deepScan` is earning its keep on this machine."
+          ""
         ],
         "signature": "SummonWindow:diagnose() -> string",
         "stripped_doc": [
-          "Reports what each window source can actually see, and why any given window is or is not offered.",
+          "Reports which windows each source finds, and why a window is or is not listed.",
           ""
         ],
         "type": "Method"
@@ -1134,18 +1151,19 @@
       {
         "def": "SummonWindow:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nDeliberately starts nothing. The menubar item, the chooser and the window filter all belong to `SummonWindow:start()`.\nIt is also deliberately empty rather than re-initialising state. The declarations above already run on a freshly loaded object, and `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load -- so clearing state here would strand a chooser or menubar item that is already live.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Deliberately starts nothing. The menubar item, the chooser and the window filter all belong to `SummonWindow:start()`.",
-          "It is also deliberately empty rather than re-initialising state. The declarations above already run on a freshly loaded object, and `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load -- so clearing state here would strand a chooser or menubar item that is already live."
+          ""
         ],
         "signature": "SummonWindow:init() -> self",
         "stripped_doc": [
@@ -1157,9 +1175,11 @@
       {
         "def": "SummonWindow:refreshYabai([force], [done]) -> self",
         "desc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.",
-        "doc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.\n\nParameters:\n * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`\n * done - Optional function called with `true` when both lists were read, `false` otherwise\n\nReturns:\n * The SummonWindow object\n\nWhen yabai is off or not installed, `done` is called immediately and synchronously with `false`, which keeps every caller's behaviour identical to what it was before yabai existed.",
+        "doc": "Re-reads yabai's space and window lists into the snapshot the window list is built from.\n\nParameters:\n * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`\n * done - Optional function called with `true` when both lists were read, `false` otherwise\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * When yabai is off or not installed, `done` is called at once with `false`.",
         "name": "refreshYabai",
-        "notes": [],
+        "notes": [
+          " * When yabai is off or not installed, `done` is called at once with `false`."
+        ],
         "parameters": [
           " * force - Optional boolean, `true` to ignore `SummonWindow.yabaiCacheSeconds`. Defaults to `false`",
           " * done - Optional function called with `true` when both lists were read, `false` otherwise",
@@ -1167,8 +1187,7 @@
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "When yabai is off or not installed, `done` is called immediately and synchronously with `false`, which keeps every caller's behaviour identical to what it was before yabai existed."
+          ""
         ],
         "signature": "SummonWindow:refreshYabai([force], [done]) -> self",
         "stripped_doc": [
@@ -1180,18 +1199,19 @@
       {
         "def": "SummonWindow:show() -> self",
         "desc": "Opens the chooser, listing every window on another Space.",
-        "doc": "Opens the chooser, listing every window on another Space.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nRefuses to open while you are on a fullscreen Space, because the window server will not accept a window moved into one.\nWhen yabai is in use the chooser opens a few milliseconds late, because it waits for a current window list rather than showing a cached one. Without yabai it opens synchronously, exactly as it always did.",
+        "doc": "Opens the chooser, listing every window on another Space.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Refuses to open on a fullscreen Space, because macOS does not accept a window into one.\n * With yabai, the chooser opens after a short wait for a new window list.",
         "name": "show",
-        "notes": [],
+        "notes": [
+          " * Refuses to open on a fullscreen Space, because macOS does not accept a window into one.",
+          " * With yabai, the chooser opens after a short wait for a new window list."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Refuses to open while you are on a fullscreen Space, because the window server will not accept a window moved into one.",
-          "When yabai is in use the chooser opens a few milliseconds late, because it waits for a current window list rather than showing a cached one. Without yabai it opens synchronously, exactly as it always did."
+          ""
         ],
         "signature": "SummonWindow:show() -> self",
         "stripped_doc": [
@@ -1203,19 +1223,20 @@
       {
         "def": "SummonWindow:start() -> self",
         "desc": "Adds the menubar item and begins tracking windows across Spaces.",
-        "doc": "Adds the menubar item and begins tracking windows across Spaces.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nCalling this on an already-started Spoon restarts it cleanly.\nNothing polls and no timer runs. The window list is built on demand, when the chooser opens or the menu is pulled down.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Adds the menubar item and begins tracking windows across Spaces.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * No timer runs while the Spoon is idle. The window list is built when the chooser or the menu opens.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * No timer runs while the Spoon is idle. The window list is built when the chooser or the menu opens.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "Nothing polls and no timer runs. The window list is built on demand, when the chooser opens or the menu is pulled down.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "SummonWindow:start() -> self",
         "stripped_doc": [
@@ -1226,22 +1247,23 @@
       },
       {
         "def": "SummonWindow:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\n`yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
-          "",
-          "`yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that."
+          ""
         ],
         "signature": "SummonWindow:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -1249,17 +1271,18 @@
       {
         "def": "SummonWindow:stop() -> self",
         "desc": "Removes the menubar item, destroys the chooser and drops the window filter.",
-        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nAny hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "SummonWindow:stop() -> self",
         "stripped_doc": [
@@ -1271,18 +1294,19 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nThe id must have come from a `SummonWindow:candidates()` pass, since everything known about the window is looked up in the maps that call builds. Windows on other Spaces cannot be recovered from an id alone.\nTries every rung of the move ladder in turn -- yabai, then the native window server call, then dragging -- stopping at the first one whose result can be *verified*. A window only yabai could see has no `hs.window` behind it, so for that window the ladder is one rung long.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
-        "notes": [],
+        "notes": [
+          " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
+          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
+        ],
         "parameters": [
           " * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "The id must have come from a `SummonWindow:candidates()` pass, since everything known about the window is looked up in the maps that call builds. Windows on other Spaces cannot be recovered from an id alone.",
-          "Tries every rung of the move ladder in turn -- yabai, then the native window server call, then dragging -- stopping at the first one whose result can be *verified*. A window only yabai could see has no `hs.window` behind it, so for that window the ladder is one rung long."
+          ""
         ],
         "signature": "SummonWindow:summonById(winId) -> self",
         "stripped_doc": [
@@ -1293,22 +1317,23 @@
       },
       {
         "def": "SummonWindow:toggle() -> self",
-        "desc": "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.",
-        "doc": "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nIf the last summon failed and left an offer to jump to that window's Space, pressing the hotkey again within `SummonWindow.gotoGraceSeconds` takes the offer instead of reopening the chooser. The offer is consumed either way, so a third press behaves normally.",
+        "desc": "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.",
+        "doc": "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * After a failed summon, a second press within `SummonWindow.gotoGraceSeconds` goes to the window instead of opening the chooser. This works once per failed summon.",
         "name": "toggle",
-        "notes": [],
+        "notes": [
+          " * After a failed summon, a second press within `SummonWindow.gotoGraceSeconds` goes to the window instead of opening the chooser. This works once per failed summon."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The SummonWindow object",
-          "",
-          "If the last summon failed and left an offer to jump to that window's Space, pressing the hotkey again within `SummonWindow.gotoGraceSeconds` takes the offer instead of reopening the chooser. The offer is consumed either way, so a third press behaves normally."
+          ""
         ],
         "signature": "SummonWindow:toggle() -> self",
         "stripped_doc": [
-          "Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.",
+          "Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.",
           ""
         ],
         "type": "Method"
@@ -1316,9 +1341,12 @@
       {
         "def": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "desc": "Reports whether a window is currently on a given Space.",
-        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nThe Spoon's only source of truth about whether a move worked. `hs.spaces.moveWindowToSpace()` returns `true` unconditionally and cannot check what the window server did, so its result is ignored in favour of asking where the window ended up.\nOnly meaningful once a move has settled: during a drag the window server does not commit until the mouse button is released, so this reports the *old* Space right up until the drop.",
+        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.\n * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.",
         "name": "windowIsOn",
-        "notes": [],
+        "notes": [
+          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
+          " * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released."
+        ],
         "parameters": [
           " * win - an `hs.window` object",
           " * spaceId - the integer id of a Space",
@@ -1326,9 +1354,7 @@
         ],
         "returns": [
           " * `true` if the window is on that Space, `false` if it is not or cannot be determined",
-          "",
-          "The Spoon's only source of truth about whether a move worked. `hs.spaces.moveWindowToSpace()` returns `true` unconditionally and cannot check what the window server did, so its result is ignored in favour of asking where the window ended up.",
-          "Only meaningful once a move has settled: during a drag the window server does not commit until the mouse button is released, so this reports the *old* Space right up until the drop."
+          ""
         ],
         "signature": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "stripped_doc": [

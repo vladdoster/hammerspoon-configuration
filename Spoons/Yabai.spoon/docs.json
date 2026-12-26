@@ -10,19 +10,19 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\n`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
         "name": "listSpaces",
-        "notes": [],
+        "notes": [
+          " * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
+          " * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`."
+        ],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
+          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
-          "",
-          "Asynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show."
+          ""
         ],
         "signature": "Yabai:listSpaces(done) -> self",
         "stripped_doc": [
@@ -34,17 +34,18 @@
       {
         "def": "Yabai:listDisplays(done) -> self",
         "desc": "Lists the attached displays, with the number of Spaces on each.",
-        "doc": "Lists the attached displays, with the number of Spaces on each.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`\n\nReturns:\n * The Yabai object\n\n`index` is yabai's display number, which is what every yabai display selector wants, and `screen` is the matching `hs.screen` for the fallbacks, which speak in screen objects instead.",
+        "doc": "Lists the attached displays, with the number of Spaces on each.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the display number that yabai uses. `screen` is the matching `hs.screen`.",
         "name": "listDisplays",
-        "notes": [],
+        "notes": [
+          " * `index` is the display number that yabai uses. `screen` is the matching `hs.screen`."
+        ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`index` is yabai's display number, which is what every yabai display selector wants, and `screen` is the matching `hs.screen` for the fallbacks, which speak in screen objects instead."
+          ""
         ],
         "signature": "Yabai:listDisplays(done) -> self",
         "stripped_doc": [
@@ -55,24 +56,23 @@
       },
       {
         "def": "Yabai:listWindows(done) -> self",
-        "desc": "Lists every window that is not our own, with the Space it is on.",
-        "doc": "Lists every window that is not our own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nOwn windows are excluded by pid rather than by application name. `hs.window:application()` logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a guard written on it fails open; the pid a window already carries cannot.\n\nMinimized windows are left out unless `Yabai.showMinimized` is set. They have no Space in any useful sense, and `DeminimizeWindow` is the Spoon that deals with them.",
+        "desc": "Lists every window except Hammerspoon's own, with the Space it is on.",
+        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
         "name": "listWindows",
-        "notes": [],
+        "notes": [
+          " * Leaves out minimized windows unless `Yabai.showMinimized` is set."
+        ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Own windows are excluded by pid rather than by application name. `hs.window:application()` logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a guard written on it fails open; the pid a window already carries cannot.",
-          "",
-          "Minimized windows are left out unless `Yabai.showMinimized` is set. They have no Space in any useful sense, and `DeminimizeWindow` is the Spoon that deals with them."
+          ""
         ],
         "signature": "Yabai:listWindows(done) -> self",
         "stripped_doc": [
-          "Lists every window that is not our own, with the Space it is on.",
+          "Lists every window except Hammerspoon's own, with the Space it is on.",
           ""
         ],
         "type": "Method"
@@ -80,17 +80,19 @@
       {
         "def": "Yabai:focusSpaceById(id) -> self",
         "desc": "Switches to one Space, named by its stable Space id.",
-        "doc": "Switches to one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nyabai goes first. Mission Control is the fallback. yabai 7.1.25 on macOS 27 with SIP on reports success for `space --focus` and changes nothing. After such a silent failure, the Spoon presses the button of the Space in Mission Control. It then skips yabai for focus until the next `Yabai:start()`.",
+        "doc": "Switches to one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Uses yabai first, and Mission Control when yabai fails.\n * With System Integrity Protection on, yabai 7.1.25 on macOS 27 can report success and change nothing. After that happens once, the Spoon uses Mission Control until the next `Yabai:start()`.",
         "name": "focusSpaceById",
-        "notes": [],
+        "notes": [
+          " * Uses yabai first, and Mission Control when yabai fails.",
+          " * With System Integrity Protection on, yabai 7.1.25 on macOS 27 can report success and change nothing. After that happens once, the Spoon uses Mission Control until the next `Yabai:start()`."
+        ],
         "parameters": [
           " * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai goes first. Mission Control is the fallback. yabai 7.1.25 on macOS 27 with SIP on reports success for `space --focus` and changes nothing. After such a silent failure, the Spoon presses the button of the Space in Mission Control. It then skips yabai for focus until the next `Yabai:start()`."
+          ""
         ],
         "signature": "Yabai:focusSpaceById(id) -> self",
         "stripped_doc": [
@@ -102,17 +104,18 @@
       {
         "def": "Yabai:createSpaceOnDisplay(displayIndex) -> self",
         "desc": "Adds a Space to the end of one display.",
-        "doc": "Adds a Space to the end of one display.\n\nParameters:\n * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`\n\nReturns:\n * The Yabai object\n\nmacOS always appends: neither backend can insert a Space at a chosen position, so the new Space lands last and `Yabai:moveSpaceToPosition()` is what puts it somewhere else.",
+        "doc": "Adds a Space to the end of one display.\n\nParameters:\n * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * macOS always adds the new Space last. Use `Yabai:moveSpaceToPosition()` to move it.",
         "name": "createSpaceOnDisplay",
-        "notes": [],
+        "notes": [
+          " * macOS always adds the new Space last. Use `Yabai:moveSpaceToPosition()` to move it."
+        ],
         "parameters": [
           " * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "macOS always appends: neither backend can insert a Space at a chosen position, so the new Space lands last and `Yabai:moveSpaceToPosition()` is what puts it somewhere else."
+          ""
         ],
         "signature": "Yabai:createSpaceOnDisplay(displayIndex) -> self",
         "stripped_doc": [
@@ -124,19 +127,20 @@
       {
         "def": "Yabai:deleteById(id) -> self",
         "desc": "Deletes one Space, named by its stable Space id.",
-        "doc": "Deletes one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nRe-reads every Space before acting. The id the chooser handed back is stable, but the Mission Control position both backends select on is not, and the list may be seconds old by the time a choice is made, so the position is resolved from the id here and the Space is re-checked for having become active or last-on-its-screen in the meantime.\n\nOne Space per invocation, deliberately. Those positions renumber the moment a Space goes away, so a batch loop is a loop whose target drifts under it.",
+        "doc": "Deletes one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Asks first when the Space has windows, unless `Yabai.confirmWhenWindows` is `false`.\n * Reads the Spaces again before it acts, because the list can be out of date by the time you pick. Refuses a Space that is visible, and the only Space on a display.\n * Deletes one Space per call, because the positions of the others change after each deletion.",
         "name": "deleteById",
-        "notes": [],
+        "notes": [
+          " * Asks first when the Space has windows, unless `Yabai.confirmWhenWindows` is `false`.",
+          " * Reads the Spaces again before it acts, because the list can be out of date by the time you pick. Refuses a Space that is visible, and the only Space on a display.",
+          " * Deletes one Space per call, because the positions of the others change after each deletion."
+        ],
         "parameters": [
           " * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Re-reads every Space before acting. The id the chooser handed back is stable, but the Mission Control position both backends select on is not, and the list may be seconds old by the time a choice is made, so the position is resolved from the id here and the Space is re-checked for having become active or last-on-its-screen in the meantime.",
-          "",
-          "One Space per invocation, deliberately. Those positions renumber the moment a Space goes away, so a batch loop is a loop whose target drifts under it."
+          ""
         ],
         "signature": "Yabai:deleteById(id) -> self",
         "stripped_doc": [
@@ -148,9 +152,12 @@
       {
         "def": "Yabai:moveSpaceToPosition(id, position) -> self",
         "desc": "Moves a Space to another Mission Control position on the display it is already on.",
-        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb.",
+        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai with its scripting addition, because `hs.spaces` cannot reorder Spaces.\n * Fails at once while System Integrity Protection is fully on, because the scripting addition cannot load. The panel shows the verb in grey.",
         "name": "moveSpaceToPosition",
-        "notes": [],
+        "notes": [
+          " * Needs yabai with its scripting addition, because `hs.spaces` cannot reorder Spaces.",
+          " * Fails at once while System Integrity Protection is fully on, because the scripting addition cannot load. The panel shows the verb in grey."
+        ],
         "parameters": [
           " * id - The Space id to move",
           " * position - The Mission Control position to move it to, counted across all displays as yabai counts them",
@@ -158,10 +165,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.",
-          "",
-          "System Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb."
+          ""
         ],
         "signature": "Yabai:moveSpaceToPosition(id, position) -> self",
         "stripped_doc": [
@@ -173,9 +177,11 @@
       {
         "def": "Yabai:moveSpaceToDisplay(id, displayIndex) -> self",
         "desc": "Sends a whole Space, and everything on it, to another display.",
-        "doc": "Sends a whole Space, and everything on it, to another display.\n\nParameters:\n * id - The Space id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nyabai only, for the same reason as `Yabai:moveSpaceToPosition()`: `hs.spaces` cannot move a Space between displays at all.",
+        "doc": "Sends a whole Space, and everything on it, to another display.\n\nParameters:\n * id - The Space id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai with its scripting addition, like `Yabai:moveSpaceToPosition()`.",
         "name": "moveSpaceToDisplay",
-        "notes": [],
+        "notes": [
+          " * Needs yabai with its scripting addition, like `Yabai:moveSpaceToPosition()`."
+        ],
         "parameters": [
           " * id - The Space id to send",
           " * displayIndex - The yabai display number to send it to",
@@ -183,8 +189,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai only, for the same reason as `Yabai:moveSpaceToPosition()`: `hs.spaces` cannot move a Space between displays at all."
+          ""
         ],
         "signature": "Yabai:moveSpaceToDisplay(id, displayIndex) -> self",
         "stripped_doc": [
@@ -195,22 +200,23 @@
       },
       {
         "def": "Yabai:focusWindowById(winId) -> self",
-        "desc": "Focuses one window, following it onto whatever Space it is on.",
-        "doc": "Focuses one window, following it onto whatever Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNeeds nothing from yabai's scripting addition, and `hs.window:focus()` stands behind it, so this is the one window verb that works everywhere.",
+        "desc": "Focuses one window and switches to the Space it is on.",
+        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it.",
         "name": "focusWindowById",
-        "notes": [],
+        "notes": [
+          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it."
+        ],
         "parameters": [
           " * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Needs nothing from yabai's scripting addition, and `hs.window:focus()` stands behind it, so this is the one window verb that works everywhere."
+          ""
         ],
         "signature": "Yabai:focusWindowById(winId) -> self",
         "stripped_doc": [
-          "Focuses one window, following it onto whatever Space it is on.",
+          "Focuses one window and switches to the Space it is on.",
           ""
         ],
         "type": "Method"
@@ -218,9 +224,11 @@
       {
         "def": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "desc": "Moves one window to another Space.",
-        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nyabai is the real path here. `hs.spaces.moveWindowToSpace()` is tried behind it and reported honestly, but it has been a silent no-op since macOS 15 -- it returns success and moves nothing -- which is why the result is polled rather than believed. `SummonWindow` carries a third rung that borrows the mouse pointer to drag the window across in Mission Control; it is deliberately not duplicated here.",
+        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
         "name": "moveWindowToSpace",
-        "notes": [],
+        "notes": [
+          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert."
+        ],
         "parameters": [
           " * winId - The window id to move",
           " * spaceId - The stable Space id to move it to",
@@ -228,8 +236,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai is the real path here. `hs.spaces.moveWindowToSpace()` is tried behind it and reported honestly, but it has been a silent no-op since macOS 15 -- it returns success and moves nothing -- which is why the result is polled rather than believed. `SummonWindow` carries a third rung that borrows the mouse pointer to drag the window across in Mission Control; it is deliberately not duplicated here."
+          ""
         ],
         "signature": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "stripped_doc": [
@@ -241,9 +248,11 @@
       {
         "def": "Yabai:moveWindowToDisplay(winId, displayIndex) -> self",
         "desc": "Sends one window to another display.",
-        "doc": "Sends one window to another display.\n\nParameters:\n * winId - The window id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\n`hs.window:moveToScreen()` stands behind yabai here and genuinely works, because moving a window between displays does not cross a Space and so needs no scripting addition.",
+        "doc": "Sends one window to another display.\n\nParameters:\n * winId - The window id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Without yabai, it uses `hs.window:moveToScreen()`, which can move a window between displays.",
         "name": "moveWindowToDisplay",
-        "notes": [],
+        "notes": [
+          " * Without yabai, it uses `hs.window:moveToScreen()`, which can move a window between displays."
+        ],
         "parameters": [
           " * winId - The window id to send",
           " * displayIndex - The yabai display number to send it to",
@@ -251,8 +260,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`hs.window:moveToScreen()` stands behind yabai here and genuinely works, because moving a window between displays does not cross a Space and so needs no scripting addition."
+          ""
         ],
         "signature": "Yabai:moveWindowToDisplay(winId, displayIndex) -> self",
         "stripped_doc": [
@@ -263,22 +271,23 @@
       },
       {
         "def": "Yabai:choicesFor(entries) -> table",
-        "desc": "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.",
-        "doc": "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.\n\nParameters:\n * entries - A Space model, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nA Space macOS refuses to remove is rendered with its reason and made unselectable rather than dropped, so the list still matches what Mission Control shows.",
+        "desc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
+        "doc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.\n\nParameters:\n * entries - A list of Spaces, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control.",
         "name": "choicesFor",
-        "notes": [],
+        "notes": [
+          " * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control."
+        ],
         "parameters": [
-          " * entries - A Space model, as `Yabai:listSpaces()` produces",
+          " * entries - A list of Spaces, as `Yabai:listSpaces()` produces",
           ""
         ],
         "returns": [
           " * A list of `hs.chooser` choice tables",
-          "",
-          "A Space macOS refuses to remove is rendered with its reason and made unselectable rather than dropped, so the list still matches what Mission Control shows."
+          ""
         ],
         "signature": "Yabai:choicesFor(entries) -> table",
         "stripped_doc": [
-          "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.",
+          "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
           ""
         ],
         "type": "Method"
@@ -286,17 +295,19 @@
       {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
-        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
+        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Escape and the `← Back` row call this, and so does Delete in the modal.\n * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal.",
         "name": "back",
-        "notes": [],
+        "notes": [
+          " * Escape and the `← Back` row call this, and so does Delete in the modal.",
+          " * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
+          ""
         ],
         "signature": "Yabai:back() -> self",
         "stripped_doc": [
@@ -308,17 +319,18 @@
       {
         "def": "Yabai:show() -> self",
         "desc": "Opens the chooser at the verb list.",
-        "doc": "Opens the chooser at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat the menubar item's click opens, and what `Yabai:searchHere()` falls back to. Any half-finished flow is abandoned, so this always starts from the top; `/` inside the modal is the way to open the chooser mid-verb instead.",
+        "doc": "Opens the chooser at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Drops any half-finished command. To continue a command from the modal in the chooser, press `/` or call `Yabai:searchHere()`.",
         "name": "show",
-        "notes": [],
+        "notes": [
+          " * Drops any half-finished command. To continue a command from the modal in the chooser, press `/` or call `Yabai:searchHere()`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What the menubar item's click opens, and what `Yabai:searchHere()` falls back to. Any half-finished flow is abandoned, so this always starts from the top; `/` inside the modal is the way to open the chooser mid-verb instead."
+          ""
         ],
         "signature": "Yabai:show() -> self",
         "stripped_doc": [
@@ -329,8 +341,8 @@
       },
       {
         "def": "Yabai:hide() -> self",
-        "desc": "Closes the chooser, abandoning any half-finished flow.",
-        "doc": "Closes the chooser, abandoning any half-finished flow.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object",
+        "desc": "Closes the chooser and the modal, and drops any half-finished command.",
+        "doc": "Closes the chooser and the modal, and drops any half-finished command.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object",
         "name": "hide",
         "notes": [],
         "parameters": [
@@ -342,97 +354,100 @@
         ],
         "signature": "Yabai:hide() -> self",
         "stripped_doc": [
-          "Closes the chooser, abandoning any half-finished flow.",
+          "Closes the chooser and the modal, and drops any half-finished command.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:assignKeys(rows) -> table",
-        "desc": "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.",
-        "doc": "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.\n\nParameters:\n * rows - A list of choice tables, as the operand builders and `Yabai:verbChoices()` produce\n\nReturns:\n * A table mapping each assigned key to its row\n\nA row's own `hint` wins where it is still free -- the Space index, the display number, the verb's mnemonic -- and everything else takes the next unused letter from `Yabai.hintKeys`.\n\nA row that cannot be chosen is left keyless rather than skipped over, so a Space in the middle of the list that macOS refuses to delete does not shift the digits of the ones after it. The keys on the panel keep matching the numbers in Mission Control.",
+        "desc": "Gives every row you can pick a key, and returns the map from key to row.",
+        "doc": "Gives every row you can pick a key, and returns the map from key to row.\n\nParameters:\n * rows - A list of choice tables, such as `Yabai:choicesFor()` returns\n\nReturns:\n * A table mapping each assigned key to its row\n\nNotes:\n * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.\n * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control.",
         "name": "assignKeys",
-        "notes": [],
+        "notes": [
+          " * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.",
+          " * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control."
+        ],
         "parameters": [
-          " * rows - A list of choice tables, as the operand builders and `Yabai:verbChoices()` produce",
+          " * rows - A list of choice tables, such as `Yabai:choicesFor()` returns",
           ""
         ],
         "returns": [
           " * A table mapping each assigned key to its row",
-          "",
-          "A row's own `hint` wins where it is still free -- the Space index, the display number, the verb's mnemonic -- and everything else takes the next unused letter from `Yabai.hintKeys`.",
-          "",
-          "A row that cannot be chosen is left keyless rather than skipped over, so a Space in the middle of the list that macOS refuses to delete does not shift the digits of the ones after it. The keys on the panel keep matching the numbers in Mission Control."
+          ""
         ],
         "signature": "Yabai:assignKeys(rows) -> table",
         "stripped_doc": [
-          "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.",
+          "Gives every row you can pick a key, and returns the map from key to row.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:showLevel() -> self",
-        "desc": "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.",
-        "doc": "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nThe modal's half of `Yabai:showStep()`, and the direct counterpart of `Yabai:showOperand()`. Both read the same flow and the same operand builders; only the rendering differs.",
+        "desc": "Redraws the panel for the current level: the verb list, or one operand.",
+        "doc": "Redraws the panel for the current level: the verb list, or one operand.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Has an effect only while the modal is open.",
         "name": "showLevel",
-        "notes": [],
+        "notes": [
+          " * Has an effect only while the modal is open."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "The modal's half of `Yabai:showStep()`, and the direct counterpart of `Yabai:showOperand()`. Both read the same flow and the same operand builders; only the rendering differs."
+          ""
         ],
         "signature": "Yabai:showLevel() -> self",
         "stripped_doc": [
-          "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.",
+          "Redraws the panel for the current level: the verb list, or one operand.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:onKey(char) -> self",
-        "desc": "Routes one keystroke against the level currently on the panel.",
-        "doc": "Routes one keystroke against the level currently on the panel.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nEvery letter and digit reaches this, bound or not. One with nothing behind it is swallowed and reported in the panel's footer, because a modal that lets a stray keystroke through into the window underneath is worse than one that says no.",
+        "desc": "Handles one key press for the level that the panel shows.",
+        "doc": "Handles one key press for the level that the panel shows.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nNotes:\n * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath.",
         "name": "onKey",
-        "notes": [],
+        "notes": [
+          " * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath."
+        ],
         "parameters": [
           " * char - The single character the modal was handed",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Every letter and digit reaches this, bound or not. One with nothing behind it is swallowed and reported in the panel's footer, because a modal that lets a stray keystroke through into the window underneath is worse than one that says no."
+          ""
         ],
         "signature": "Yabai:onKey(char) -> self",
         "stripped_doc": [
-          "Routes one keystroke against the level currently on the panel.",
+          "Handles one key press for the level that the panel shows.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:searchHere() -> self",
-        "desc": "Leaves the modal and reopens the same half-finished operation in the chooser.",
-        "doc": "Leaves the modal and reopens the same half-finished operation in the chooser.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat `/` does. The two front ends push and pop the same flow, so the chooser opens on the level the modal was standing on with every pick so far intact, and a window that is easier to find by typing is found by typing.",
+        "desc": "Leaves the modal and continues the same command in the chooser.",
+        "doc": "Leaves the modal and continues the same command in the chooser.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * `/` calls this. The chooser opens at the same level and keeps every choice you made so far.",
         "name": "searchHere",
-        "notes": [],
+        "notes": [
+          " * `/` calls this. The chooser opens at the same level and keeps every choice you made so far."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What `/` does. The two front ends push and pop the same flow, so the chooser opens on the level the modal was standing on with every pick so far intact, and a window that is easier to find by typing is found by typing."
+          ""
         ],
         "signature": "Yabai:searchHere() -> self",
         "stripped_doc": [
-          "Leaves the modal and reopens the same half-finished operation in the chooser.",
+          "Leaves the modal and continues the same command in the chooser.",
           ""
         ],
         "type": "Method"
@@ -440,17 +455,19 @@
       {
         "def": "Yabai:enterModal() -> self",
         "desc": "Enters the modal at the verb list.",
-        "doc": "Enters the modal at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat the leader hotkey is bound to. Any half-finished flow is abandoned, so this always starts from the verb list, and every letter and digit belongs to the modal until it is left: by finishing a verb, by Escape at the verb list, or by `Yabai.modalTimeout` seconds of doing nothing.",
+        "doc": "Enters the modal at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * The `modal` hotkey calls this. It drops any half-finished command and starts at the verb list.\n * The modal takes every letter and digit until you finish a command, press Escape at the verb list, or press nothing for `Yabai.modalTimeout` seconds.",
         "name": "enterModal",
-        "notes": [],
+        "notes": [
+          " * The `modal` hotkey calls this. It drops any half-finished command and starts at the verb list.",
+          " * The modal takes every letter and digit until you finish a command, press Escape at the verb list, or press nothing for `Yabai.modalTimeout` seconds."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What the leader hotkey is bound to. Any half-finished flow is abandoned, so this always starts from the verb list, and every letter and digit belongs to the modal until it is left: by finishing a verb, by Escape at the verb list, or by `Yabai.modalTimeout` seconds of doing nothing."
+          ""
         ],
         "signature": "Yabai:enterModal() -> self",
         "stripped_doc": [
@@ -462,17 +479,18 @@
       {
         "def": "Yabai:exitModal() -> self",
         "desc": "Leaves the modal and takes the panel down.",
-        "doc": "Leaves the modal and takes the panel down.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nAny half-finished flow is left alone rather than dropped, which is what lets `Yabai:searchHere()` hand it to the chooser mid-verb.",
+        "doc": "Leaves the modal and takes the panel down.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Keeps a half-finished command, so that `Yabai:searchHere()` can continue it in the chooser.",
         "name": "exitModal",
-        "notes": [],
+        "notes": [
+          " * Keeps a half-finished command, so that `Yabai:searchHere()` can continue it in the chooser."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Any half-finished flow is left alone rather than dropped, which is what lets `Yabai:searchHere()` hand it to the chooser mid-verb."
+          ""
         ],
         "signature": "Yabai:exitModal() -> self",
         "stripped_doc": [
@@ -483,22 +501,23 @@
       },
       {
         "def": "Yabai:keymap() -> table",
-        "desc": "Reports the keys the level currently on the panel answers to.",
-        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
+        "desc": "Returns the keys that work at the level the panel shows.",
+        "doc": "Returns the keys that work at the level the panel shows.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nNotes:\n * In the Console, `hs.inspect(spoon.Yabai:keymap())` prints them.",
         "name": "keymap",
-        "notes": [],
+        "notes": [
+          " * In the Console, `hs.inspect(spoon.Yabai:keymap())` prints them."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table mapping each live key to the text of the row it would choose, empty outside the modal",
-          "",
-          "For prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen."
+          ""
         ],
         "signature": "Yabai:keymap() -> table",
         "stripped_doc": [
-          "Reports the keys the level currently on the panel answers to.",
+          "Returns the keys that work at the level the panel shows.",
           ""
         ],
         "type": "Method"
@@ -525,44 +544,47 @@
       },
       {
         "def": "Yabai:stop() -> self",
-        "desc": "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.",
-        "doc": "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nAny hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "desc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
+        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "Yabai:stop() -> self",
         "stripped_doc": [
-          "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.",
+          "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:status() -> table",
-        "desc": "Reports what the Spoon currently thinks the world looks like.",
-        "doc": "Reports what the Spoon currently thinks the world looks like.\n\nParameters:\n * None\n\nReturns:\n * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`\n\nFor prodding from the Console. `hs.inspect(spoon.Yabai:status())` is the quickest way to tell whether yabai was found and whether a flow is half-finished. `verb` and `step` read the same whichever front end put them there.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed.\n * `verb` and `step` describe a half-finished command, from the modal or the chooser.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `yabai` is the path of the binary, or `false` when yabai is off or not installed.",
+          " * `verb` and `step` describe a half-finished command, from the modal or the chooser."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`",
-          "",
-          "For prodding from the Console. `hs.inspect(spoon.Yabai:status())` is the quickest way to tell whether yabai was found and whether a flow is half-finished. `verb` and `step` read the same whichever front end put them there."
+          ""
         ],
         "signature": "Yabai:status() -> table",
         "stripped_doc": [
-          "Reports what the Spoon currently thinks the world looks like.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -570,22 +592,23 @@
       {
         "def": "Yabai:bindHotkeys(mapping) -> self",
         "desc": "Binds the hotkeys this Spoon offers.",
-        "doc": "Binds the hotkeys this Spoon offers.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * modal - Enter the modal at the verb list; the leader for the whole grammar\n   * show - Open the chooser at the verb list, skipping the modal\n   * hide - Leave the modal and close the chooser, abandoning any half-finished flow\n\nReturns:\n * The Yabai object\n\nFor example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`\n\nOne leader is enough: everything else is a letter inside the modal, and `/` reaches the chooser from any level, so binding `show` as well is optional. Every verb is also a method, so a favourite one can be given its own key directly: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`.",
+        "doc": "Binds the hotkeys this Spoon offers.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * modal - Enter the modal at the verb list\n   * show - Open the chooser at the verb list, skipping the modal\n   * hide - Leave the modal and close the chooser, and drop any half-finished command\n\nReturns:\n * The Yabai object\n\nNotes:\n * For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`\n * `show` is optional, because `/` opens the chooser from any level of the modal.\n * Every verb is also a method, so you can give one its own key: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`.",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`",
+          " * `show` is optional, because `/` opens the chooser from any level of the modal.",
+          " * Every verb is also a method, so you can give one its own key: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`."
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
-          "   * modal - Enter the modal at the verb list; the leader for the whole grammar",
+          "   * modal - Enter the modal at the verb list",
           "   * show - Open the chooser at the verb list, skipping the modal",
-          "   * hide - Leave the modal and close the chooser, abandoning any half-finished flow",
+          "   * hide - Leave the modal and close the chooser, and drop any half-finished command",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`",
-          "",
-          "One leader is enough: everything else is a letter inside the modal, and `/` reaches the chooser from any level, so binding `show` as well is optional. Every verb is also a method, so a favourite one can be given its own key directly: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`."
+          ""
         ],
         "signature": "Yabai:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -641,7 +664,7 @@
       {
         "def": "Yabai.showInMenubar",
         "desc": "Whether to place an item in the menubar. Defaults to `true`.",
-        "doc": "Whether to place an item in the menubar. Defaults to `true`.\n\nThe item is a button rather than a menu: clicking it opens the same chooser the hotkey does, so there is one way to choose a verb and not two.",
+        "doc": "Whether to place an item in the menubar. Defaults to `true`.\n\nThe item is a button. Clicking it opens the chooser at the verb list, like `Yabai:show()`.",
         "name": "showInMenubar",
         "notes": [],
         "parameters": [],
@@ -650,7 +673,7 @@
         "stripped_doc": [
           "Whether to place an item in the menubar. Defaults to `true`.",
           "",
-          "The item is a button rather than a menu: clicking it opens the same chooser the hotkey does, so there is one way to choose a verb and not two."
+          "The item is a button. Clicking it opens the chooser at the verb list, like `Yabai:show()`."
         ],
         "type": "Variable"
       },
@@ -671,7 +694,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can undo the other verbs by doing them again.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -680,34 +703,34 @@
         "stripped_doc": [
           "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
           "",
-          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.",
+          "An empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
-          "Scoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt."
+          "Only deletion asks first. You can undo the other verbs by doing them again."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.countFloating",
-        "desc": "Whether floating windows count towards a Space's total. Defaults to `false`.",
-        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included.",
+        "desc": "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.",
+        "doc": "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.\n\n`false` leaves out floating, sticky and minimized windows. `true` counts every window.\n\nThis has no effect without yabai, because `hs.spaces` cannot tell these windows apart. The total then includes every window on the Space, even the wallpaper and system windows.",
         "name": "countFloating",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.countFloating",
         "stripped_doc": [
-          "Whether floating windows count towards a Space's total. Defaults to `false`.",
+          "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.",
           "",
-          "False matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.",
+          "`false` leaves out floating, sticky and minimized windows. `true` counts every window.",
           "",
-          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included."
+          "This has no effect without yabai, because `hs.spaces` cannot tell these windows apart. The total then includes every window on the Space, even the wallpaper and system windows."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.showMinimized",
         "desc": "Whether minimized windows appear in the window lists. Defaults to `false`.",
-        "doc": "Whether minimized windows appear in the window lists. Defaults to `false`.\n\nA minimized window has no Space in any useful sense: it sits in the Dock, and moving it somewhere only decides where it will reappear. `DeminimizeWindow` is the Spoon for that, so they are left out here by default.",
+        "doc": "Whether minimized windows appear in the window lists. Defaults to `false`.\n\nA minimized window sits in the Dock, so moving it only decides where it reappears. To restore one, use `DeminimizeWindow`.",
         "name": "showMinimized",
         "notes": [],
         "parameters": [],
@@ -716,14 +739,14 @@
         "stripped_doc": [
           "Whether minimized windows appear in the window lists. Defaults to `false`.",
           "",
-          "A minimized window has no Space in any useful sense: it sits in the Dock, and moving it somewhere only decides where it will reappear. `DeminimizeWindow` is the Spoon for that, so they are left out here by default."
+          "A minimized window sits in the Dock, so moving it only decides where it reappears. To restore one, use `DeminimizeWindow`."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.useYabai",
         "desc": "Whether to use yabai when it is installed. Defaults to `true`.",
-        "doc": "Whether to use yabai when it is installed. Defaults to `true`.\n\nSet to `false` to exercise the `hs.spaces` fallbacks on a machine that has yabai.",
+        "doc": "Whether to use yabai when it is installed. Defaults to `true`.\n\nSet it to `false` to test the Spoon without yabai on a machine that has it.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -732,7 +755,7 @@
         "stripped_doc": [
           "Whether to use yabai when it is installed. Defaults to `true`.",
           "",
-          "Set to `false` to exercise the `hs.spaces` fallbacks on a machine that has yabai."
+          "Set it to `false` to test the Spoon without yabai on a machine that has it."
         ],
         "type": "Variable"
       },
@@ -766,54 +789,54 @@
       },
       {
         "def": "Yabai.verifyTimeout",
-        "desc": "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.",
-        "doc": "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.\n\nNothing here trusts an exit code. A window manager acknowledges a command long before macOS finishes animating it, so every verb polls until it observes the change or this runs out.",
+        "desc": "Seconds to wait for a verb to take effect. Defaults to `1.5`.",
+        "doc": "Seconds to wait for a verb to take effect. Defaults to `1.5`.\n\nA command can report success before anything changes. Every verb therefore checks the result until it sees the change or this time runs out.",
         "name": "verifyTimeout",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyTimeout",
         "stripped_doc": [
-          "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.",
+          "Seconds to wait for a verb to take effect. Defaults to `1.5`.",
           "",
-          "Nothing here trusts an exit code. A window manager acknowledges a command long before macOS finishes animating it, so every verb polls until it observes the change or this runs out."
+          "A command can report success before anything changes. Every verb therefore checks the result until it sees the change or this time runs out."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.verifyInterval",
-        "desc": "Seconds between those re-reads. Defaults to `0.15`.",
-        "doc": "Seconds between those re-reads. Defaults to `0.15`.",
+        "desc": "Seconds between those checks. Defaults to `0.15`.",
+        "doc": "Seconds between those checks. Defaults to `0.15`.",
         "name": "verifyInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyInterval",
         "stripped_doc": [
-          "Seconds between those re-reads. Defaults to `0.15`."
+          "Seconds between those checks. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.hintKeys",
-        "desc": "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.",
-        "doc": "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.\n\nSpaces, displays and positions key off the number Mission Control already gives them, so this is mostly what windows are labelled with.",
+        "desc": "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.",
+        "doc": "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.\n\nSpaces, displays and positions 1 to 9 use their own number. Windows, fullscreen Spaces and higher numbers use these letters.",
         "name": "hintKeys",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.hintKeys",
         "stripped_doc": [
-          "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.",
+          "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.",
           "",
-          "Spaces, displays and positions key off the number Mission Control already gives them, so this is mostly what windows are labelled with."
+          "Spaces, displays and positions 1 to 9 use their own number. Windows, fullscreen Spaces and higher numbers use these letters."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.panelDelay",
         "desc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.",
-        "doc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.\n\nMirrors which-key's own delay, and for the same reason: a sequence typed from memory finishes inside it and never puts anything on screen, while a pause is read as not knowing what comes next and is answered with the list.",
+        "doc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.\n\nEvery key restarts the delay, so the panel stays hidden while you type a command from memory. When you pause, it appears and lists the next keys.",
         "name": "panelDelay",
         "notes": [],
         "parameters": [],
@@ -822,14 +845,14 @@
         "stripped_doc": [
           "Seconds the modal waits before drawing the panel. Defaults to `0.2`.",
           "",
-          "Mirrors which-key's own delay, and for the same reason: a sequence typed from memory finishes inside it and never puts anything on screen, while a pause is read as not knowing what comes next and is answered with the list."
+          "Every key restarts the delay, so the panel stays hidden while you type a command from memory. When you pause, it appears and lists the next keys."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.modalTimeout",
         "desc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.",
-        "doc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.\n\nThe modal swallows every letter and digit while it is up, so a forgotten one is a keyboard that appears to have stopped working. This is the backstop for walking away mid-sequence.",
+        "doc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.\n\nThe modal takes every letter and digit while it is open. This closes a modal that you forgot about.",
         "name": "modalTimeout",
         "notes": [],
         "parameters": [],
@@ -838,14 +861,14 @@
         "stripped_doc": [
           "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.",
           "",
-          "The modal swallows every letter and digit while it is up, so a forgotten one is a keyboard that appears to have stopped working. This is the backstop for walking away mid-sequence."
+          "The modal takes every letter and digit while it is open. This closes a modal that you forgot about."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.panelRows",
         "desc": "Rows per column on the panel, before a second column is started. Defaults to `12`.",
-        "doc": "Rows per column on the panel, before a second column is started. Defaults to `12`.\n\nFour columns is the ceiling. Anything past that is dropped from the panel, counted in the footer, and still reachable through `/`.",
+        "doc": "Rows per column on the panel, before a second column is started. Defaults to `12`.\n\nThe panel shows up to four columns. The footer counts the rows that do not fit, and `/` still finds them.",
         "name": "panelRows",
         "notes": [],
         "parameters": [],
@@ -854,7 +877,7 @@
         "stripped_doc": [
           "Rows per column on the panel, before a second column is started. Defaults to `12`.",
           "",
-          "Four columns is the ceiling. Anything past that is dropped from the panel, counted in the footer, and still reachable through `/`."
+          "The panel shows up to four columns. The footer counts the rows that do not fit, and `/` still finds them."
         ],
         "type": "Variable"
       },
@@ -875,8 +898,8 @@
         "type": "Variable"
       }
     ],
-    "desc": "A modal keyboard grammar for Mission Control: create, delete, reorder and focus Spaces, and move",
-    "doc": "A modal keyboard grammar for Mission Control: create, delete, reorder and focus Spaces, and move\nwindows between Spaces and displays.\n\nThe grammar is vim's, verb before noun. A leader hotkey enters an `hs.hotkey.modal`, one keystroke\nnames the verb -- `f` focus, `d` delete, `m` move a window -- and one further keystroke names each\noperand that verb takes, so `f3` focuses Desktop 3 and `ma3` moves window `a` onto Space 3. A\nwhich-key style panel lists what the next keystroke can be, after a short delay, so a sequence typed\nat speed draws nothing at all.\n\nUnderneath it is a step stack rather than a list. The first level is the verb -- Create Space, Move\nWindow to Space -- and picking one pushes however many operands that verb needs, one level each.\nEscape pops a level and leaves from the top, so a wrong turn costs a keypress rather than a restart.\n\n`/` at any level hands the same half-finished operation to an `hs.chooser`, which is the same step\nstack rendered as a list. It is where a window with a long title is easier to find by typing than by\nhunting for its letter, and it is what the menubar item opens.\n\nPrefers `yabai` for reading, which reports every Space, window and display over a socket without\ndisturbing anything. Writing is a separate question. yabai can only mutate a Space through its\nscripting addition, which is an extra install and absent on plenty of machines otherwise running\nyabai fine, so every verb that has an `hs.spaces` equivalent falls back to it when the yabai command\nfails -- not merely when yabai is missing. The two are mixed deliberately: the fast reader is worth\nhaving even where it cannot be the writer.\n\nTwo verbs have no fallback at all, because nothing outside yabai can reorder a Space or send one to\nanother display. Where yabai cannot do them they stay listed, greyed and keyless, with the reason -- the\nsame treatment a Space macOS refuses to delete gets, so the panel always matches what is really on offer.\n\nWithout yabai entirely the Spoon still creates, deletes and focuses Spaces through `hs.spaces`, and\nstill lists windows through `hs.window.filter`. It is named for its preferred backend, not its only one.",
+    "desc": "Keyboard control of Mission Control: create, delete, reorder and focus Spaces, and move windows",
+    "doc": "Keyboard control of Mission Control: create, delete, reorder and focus Spaces, and move windows\nbetween Spaces and displays.\n\nA hotkey opens a modal. The first key names a verb, such as `f` for focus, `d` for delete or `m`\nfor move a window. Each further key names what the verb applies to, so `f3` focuses Desktop 3\nand `ma3` moves window `a` onto Desktop 3. A panel lists the available keys after a short delay,\nso it stays hidden while you type a command from memory.\n\nEscape goes back one level, and closes the modal from the first one. `/` continues the same\ncommand in an `hs.chooser`, where you can search for a window by its title. The menubar item\nopens that chooser too, and a second click closes it.\n\nThe Spoon uses yabai when it is installed. If yabai is missing or a command fails, the Spoon\ncreates, deletes and focuses Spaces with the buttons in Mission Control, and lists windows\nthrough `hs.window.filter`.\n\nReordering a Space and sending one to another display need yabai with its scripting addition. If\nyabai cannot do this, the panel shows these verbs in grey with the reason. Moving a window to\nanother Space also needs yabai since macOS 15, but the panel offers that verb without yabai too.\nThe verbs that send something to another display appear only when you have more than one.",
     "items": [
       {
         "def": "Yabai.chooserRows",
@@ -909,7 +932,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nScoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can undo the other verbs by doing them again.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -918,43 +941,43 @@
         "stripped_doc": [
           "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
           "",
-          "An empty Space is deleted without a prompt. Deleting one that is not empty does not close its windows, it relocates them to another Space, which is recoverable but disorienting enough to be worth a keypress. Without yabai the wallpaper counts as a window, so the prompt always appears.",
+          "An empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
-          "Scoped to deletion alone. Moving, reordering and focusing are all reversible by doing them again, so none of them prompt."
+          "Only deletion asks first. You can undo the other verbs by doing them again."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.countFloating",
-        "desc": "Whether floating windows count towards a Space's total. Defaults to `false`.",
-        "doc": "Whether floating windows count towards a Space's total. Defaults to `false`.\n\nFalse matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.\n\nIgnored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included.",
+        "desc": "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.",
+        "doc": "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.\n\n`false` leaves out floating, sticky and minimized windows. `true` counts every window.\n\nThis has no effect without yabai, because `hs.spaces` cannot tell these windows apart. The total then includes every window on the Space, even the wallpaper and system windows.",
         "name": "countFloating",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.countFloating",
         "stripped_doc": [
-          "Whether floating windows count towards a Space's total. Defaults to `false`.",
+          "Whether windows that yabai does not manage count towards the total of a Space. Defaults to `false`.",
           "",
-          "False matches what yabai calls a managed window. It also excludes sticky windows, which yabai never manages, since a sticky window is on every Space rather than the one being counted.",
+          "`false` leaves out floating, sticky and minimized windows. `true` counts every window.",
           "",
-          "Ignored on the `hs.spaces` fallback, which cannot tell a floating window from a tiled one and so always reports every window on the Space, wallpaper and system surfaces included."
+          "This has no effect without yabai, because `hs.spaces` cannot tell these windows apart. The total then includes every window on the Space, even the wallpaper and system windows."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.hintKeys",
-        "desc": "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.",
-        "doc": "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.\n\nSpaces, displays and positions key off the number Mission Control already gives them, so this is mostly what windows are labelled with.",
+        "desc": "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.",
+        "doc": "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.\n\nSpaces, displays and positions 1 to 9 use their own number. Windows, fullscreen Spaces and higher numbers use these letters.",
         "name": "hintKeys",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.hintKeys",
         "stripped_doc": [
-          "Letters handed to rows that have no natural key of their own, in the order they are handed out. Defaults to the home row first.",
+          "Letters for rows that have no number of their own, in the order they are given out. Defaults to the home row first.",
           "",
-          "Spaces, displays and positions key off the number Mission Control already gives them, so this is mostly what windows are labelled with."
+          "Spaces, displays and positions 1 to 9 use their own number. Windows, fullscreen Spaces and higher numbers use these letters."
         ],
         "type": "Variable"
       },
@@ -989,7 +1012,7 @@
       {
         "def": "Yabai.modalTimeout",
         "desc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.",
-        "doc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.\n\nThe modal swallows every letter and digit while it is up, so a forgotten one is a keyboard that appears to have stopped working. This is the backstop for walking away mid-sequence.",
+        "doc": "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.\n\nThe modal takes every letter and digit while it is open. This closes a modal that you forgot about.",
         "name": "modalTimeout",
         "notes": [],
         "parameters": [],
@@ -998,14 +1021,14 @@
         "stripped_doc": [
           "Seconds of inactivity after which the modal leaves by itself. Defaults to `5`.",
           "",
-          "The modal swallows every letter and digit while it is up, so a forgotten one is a keyboard that appears to have stopped working. This is the backstop for walking away mid-sequence."
+          "The modal takes every letter and digit while it is open. This closes a modal that you forgot about."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.panelDelay",
         "desc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.",
-        "doc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.\n\nMirrors which-key's own delay, and for the same reason: a sequence typed from memory finishes inside it and never puts anything on screen, while a pause is read as not knowing what comes next and is answered with the list.",
+        "doc": "Seconds the modal waits before drawing the panel. Defaults to `0.2`.\n\nEvery key restarts the delay, so the panel stays hidden while you type a command from memory. When you pause, it appears and lists the next keys.",
         "name": "panelDelay",
         "notes": [],
         "parameters": [],
@@ -1014,14 +1037,14 @@
         "stripped_doc": [
           "Seconds the modal waits before drawing the panel. Defaults to `0.2`.",
           "",
-          "Mirrors which-key's own delay, and for the same reason: a sequence typed from memory finishes inside it and never puts anything on screen, while a pause is read as not knowing what comes next and is answered with the list."
+          "Every key restarts the delay, so the panel stays hidden while you type a command from memory. When you pause, it appears and lists the next keys."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.panelRows",
         "desc": "Rows per column on the panel, before a second column is started. Defaults to `12`.",
-        "doc": "Rows per column on the panel, before a second column is started. Defaults to `12`.\n\nFour columns is the ceiling. Anything past that is dropped from the panel, counted in the footer, and still reachable through `/`.",
+        "doc": "Rows per column on the panel, before a second column is started. Defaults to `12`.\n\nThe panel shows up to four columns. The footer counts the rows that do not fit, and `/` still finds them.",
         "name": "panelRows",
         "notes": [],
         "parameters": [],
@@ -1030,7 +1053,7 @@
         "stripped_doc": [
           "Rows per column on the panel, before a second column is started. Defaults to `12`.",
           "",
-          "Four columns is the ceiling. Anything past that is dropped from the panel, counted in the footer, and still reachable through `/`."
+          "The panel shows up to four columns. The footer counts the rows that do not fit, and `/` still finds them."
         ],
         "type": "Variable"
       },
@@ -1053,7 +1076,7 @@
       {
         "def": "Yabai.showInMenubar",
         "desc": "Whether to place an item in the menubar. Defaults to `true`.",
-        "doc": "Whether to place an item in the menubar. Defaults to `true`.\n\nThe item is a button rather than a menu: clicking it opens the same chooser the hotkey does, so there is one way to choose a verb and not two.",
+        "doc": "Whether to place an item in the menubar. Defaults to `true`.\n\nThe item is a button. Clicking it opens the chooser at the verb list, like `Yabai:show()`.",
         "name": "showInMenubar",
         "notes": [],
         "parameters": [],
@@ -1062,14 +1085,14 @@
         "stripped_doc": [
           "Whether to place an item in the menubar. Defaults to `true`.",
           "",
-          "The item is a button rather than a menu: clicking it opens the same chooser the hotkey does, so there is one way to choose a verb and not two."
+          "The item is a button. Clicking it opens the chooser at the verb list, like `Yabai:show()`."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.showMinimized",
         "desc": "Whether minimized windows appear in the window lists. Defaults to `false`.",
-        "doc": "Whether minimized windows appear in the window lists. Defaults to `false`.\n\nA minimized window has no Space in any useful sense: it sits in the Dock, and moving it somewhere only decides where it will reappear. `DeminimizeWindow` is the Spoon for that, so they are left out here by default.",
+        "doc": "Whether minimized windows appear in the window lists. Defaults to `false`.\n\nA minimized window sits in the Dock, so moving it only decides where it reappears. To restore one, use `DeminimizeWindow`.",
         "name": "showMinimized",
         "notes": [],
         "parameters": [],
@@ -1078,14 +1101,14 @@
         "stripped_doc": [
           "Whether minimized windows appear in the window lists. Defaults to `false`.",
           "",
-          "A minimized window has no Space in any useful sense: it sits in the Dock, and moving it somewhere only decides where it will reappear. `DeminimizeWindow` is the Spoon for that, so they are left out here by default."
+          "A minimized window sits in the Dock, so moving it only decides where it reappears. To restore one, use `DeminimizeWindow`."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.useYabai",
         "desc": "Whether to use yabai when it is installed. Defaults to `true`.",
-        "doc": "Whether to use yabai when it is installed. Defaults to `true`.\n\nSet to `false` to exercise the `hs.spaces` fallbacks on a machine that has yabai.",
+        "doc": "Whether to use yabai when it is installed. Defaults to `true`.\n\nSet it to `false` to test the Spoon without yabai on a machine that has it.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -1094,37 +1117,37 @@
         "stripped_doc": [
           "Whether to use yabai when it is installed. Defaults to `true`.",
           "",
-          "Set to `false` to exercise the `hs.spaces` fallbacks on a machine that has yabai."
+          "Set it to `false` to test the Spoon without yabai on a machine that has it."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.verifyInterval",
-        "desc": "Seconds between those re-reads. Defaults to `0.15`.",
-        "doc": "Seconds between those re-reads. Defaults to `0.15`.",
+        "desc": "Seconds between those checks. Defaults to `0.15`.",
+        "doc": "Seconds between those checks. Defaults to `0.15`.",
         "name": "verifyInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyInterval",
         "stripped_doc": [
-          "Seconds between those re-reads. Defaults to `0.15`."
+          "Seconds between those checks. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
       {
         "def": "Yabai.verifyTimeout",
-        "desc": "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.",
-        "doc": "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.\n\nNothing here trusts an exit code. A window manager acknowledges a command long before macOS finishes animating it, so every verb polls until it observes the change or this runs out.",
+        "desc": "Seconds to wait for a verb to take effect. Defaults to `1.5`.",
+        "doc": "Seconds to wait for a verb to take effect. Defaults to `1.5`.\n\nA command can report success before anything changes. Every verb therefore checks the result until it sees the change or this time runs out.",
         "name": "verifyTimeout",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyTimeout",
         "stripped_doc": [
-          "Seconds to keep re-reading the world while waiting for a verb to take effect. Defaults to `1.5`.",
+          "Seconds to wait for a verb to take effect. Defaults to `1.5`.",
           "",
-          "Nothing here trusts an exit code. A window manager acknowledges a command long before macOS finishes animating it, so every verb polls until it observes the change or this runs out."
+          "A command can report success before anything changes. Every verb therefore checks the result until it sees the change or this time runs out."
         ],
         "type": "Variable"
       },
@@ -1158,24 +1181,24 @@
       },
       {
         "def": "Yabai:assignKeys(rows) -> table",
-        "desc": "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.",
-        "doc": "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.\n\nParameters:\n * rows - A list of choice tables, as the operand builders and `Yabai:verbChoices()` produce\n\nReturns:\n * A table mapping each assigned key to its row\n\nA row's own `hint` wins where it is still free -- the Space index, the display number, the verb's mnemonic -- and everything else takes the next unused letter from `Yabai.hintKeys`.\n\nA row that cannot be chosen is left keyless rather than skipped over, so a Space in the middle of the list that macOS refuses to delete does not shift the digits of the ones after it. The keys on the panel keep matching the numbers in Mission Control.",
+        "desc": "Gives every row you can pick a key, and returns the map from key to row.",
+        "doc": "Gives every row you can pick a key, and returns the map from key to row.\n\nParameters:\n * rows - A list of choice tables, such as `Yabai:choicesFor()` returns\n\nReturns:\n * A table mapping each assigned key to its row\n\nNotes:\n * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.\n * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control.",
         "name": "assignKeys",
-        "notes": [],
+        "notes": [
+          " * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.",
+          " * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control."
+        ],
         "parameters": [
-          " * rows - A list of choice tables, as the operand builders and `Yabai:verbChoices()` produce",
+          " * rows - A list of choice tables, such as `Yabai:choicesFor()` returns",
           ""
         ],
         "returns": [
           " * A table mapping each assigned key to its row",
-          "",
-          "A row's own `hint` wins where it is still free -- the Space index, the display number, the verb's mnemonic -- and everything else takes the next unused letter from `Yabai.hintKeys`.",
-          "",
-          "A row that cannot be chosen is left keyless rather than skipped over, so a Space in the middle of the list that macOS refuses to delete does not shift the digits of the ones after it. The keys on the panel keep matching the numbers in Mission Control."
+          ""
         ],
         "signature": "Yabai:assignKeys(rows) -> table",
         "stripped_doc": [
-          "Gives every selectable row a key and returns the key-to-row map the modal dispatches through.",
+          "Gives every row you can pick a key, and returns the map from key to row.",
           ""
         ],
         "type": "Method"
@@ -1183,17 +1206,19 @@
       {
         "def": "Yabai:back() -> self",
         "desc": "Steps one level back, dropping the pick made on the level being left.",
-        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves.",
+        "doc": "Steps one level back, dropping the pick made on the level being left.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Escape and the `← Back` row call this, and so does Delete in the modal.\n * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal.",
         "name": "back",
-        "notes": [],
+        "notes": [
+          " * Escape and the `← Back` row call this, and so does Delete in the modal.",
+          " * From the first level after the verb list, it returns to the verb list. At the verb list, it closes the modal."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What Escape and the `← Back` row call in either front end, and Delete in the modal. On the first operand level it returns to the verb list; at the verb list there is nothing left to pop, so the chooser dismisses and the modal leaves."
+          ""
         ],
         "signature": "Yabai:back() -> self",
         "stripped_doc": [
@@ -1205,22 +1230,23 @@
       {
         "def": "Yabai:bindHotkeys(mapping) -> self",
         "desc": "Binds the hotkeys this Spoon offers.",
-        "doc": "Binds the hotkeys this Spoon offers.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * modal - Enter the modal at the verb list; the leader for the whole grammar\n   * show - Open the chooser at the verb list, skipping the modal\n   * hide - Leave the modal and close the chooser, abandoning any half-finished flow\n\nReturns:\n * The Yabai object\n\nFor example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`\n\nOne leader is enough: everything else is a letter inside the modal, and `/` reaches the chooser from any level, so binding `show` as well is optional. Every verb is also a method, so a favourite one can be given its own key directly: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`.",
+        "doc": "Binds the hotkeys this Spoon offers.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * modal - Enter the modal at the verb list\n   * show - Open the chooser at the verb list, skipping the modal\n   * hide - Leave the modal and close the chooser, and drop any half-finished command\n\nReturns:\n * The Yabai object\n\nNotes:\n * For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`\n * `show` is optional, because `/` opens the chooser from any level of the modal.\n * Every verb is also a method, so you can give one its own key: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`.",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`",
+          " * `show` is optional, because `/` opens the chooser from any level of the modal.",
+          " * Every verb is also a method, so you can give one its own key: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`."
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
-          "   * modal - Enter the modal at the verb list; the leader for the whole grammar",
+          "   * modal - Enter the modal at the verb list",
           "   * show - Open the chooser at the verb list, skipping the modal",
-          "   * hide - Leave the modal and close the chooser, abandoning any half-finished flow",
+          "   * hide - Leave the modal and close the chooser, and drop any half-finished command",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "For example: `spoon.Yabai:bindHotkeys({ modal = { { \"cmd\", \"alt\", \"ctrl\" }, \"Y\" } })`",
-          "",
-          "One leader is enough: everything else is a letter inside the modal, and `/` reaches the chooser from any level, so binding `show` as well is optional. Every verb is also a method, so a favourite one can be given its own key directly: `hs.hotkey.bind({ \"cmd\", \"alt\", \"ctrl\" }, \"N\", function() spoon.Yabai:createSpaceOnDisplay(1) end)`."
+          ""
         ],
         "signature": "Yabai:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -1231,22 +1257,23 @@
       },
       {
         "def": "Yabai:choicesFor(entries) -> table",
-        "desc": "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.",
-        "doc": "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.\n\nParameters:\n * entries - A Space model, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nA Space macOS refuses to remove is rendered with its reason and made unselectable rather than dropped, so the list still matches what Mission Control shows.",
+        "desc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
+        "doc": "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.\n\nParameters:\n * entries - A list of Spaces, as `Yabai:listSpaces()` produces\n\nReturns:\n * A list of `hs.chooser` choice tables\n\nNotes:\n * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control.",
         "name": "choicesFor",
-        "notes": [],
+        "notes": [
+          " * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control."
+        ],
         "parameters": [
-          " * entries - A Space model, as `Yabai:listSpaces()` produces",
+          " * entries - A list of Spaces, as `Yabai:listSpaces()` produces",
           ""
         ],
         "returns": [
           " * A list of `hs.chooser` choice tables",
-          "",
-          "A Space macOS refuses to remove is rendered with its reason and made unselectable rather than dropped, so the list still matches what Mission Control shows."
+          ""
         ],
         "signature": "Yabai:choicesFor(entries) -> table",
         "stripped_doc": [
-          "Renders a Space model as chooser rows for the delete screen, blocked Spaces included.",
+          "Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.",
           ""
         ],
         "type": "Method"
@@ -1254,17 +1281,18 @@
       {
         "def": "Yabai:createSpaceOnDisplay(displayIndex) -> self",
         "desc": "Adds a Space to the end of one display.",
-        "doc": "Adds a Space to the end of one display.\n\nParameters:\n * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`\n\nReturns:\n * The Yabai object\n\nmacOS always appends: neither backend can insert a Space at a chosen position, so the new Space lands last and `Yabai:moveSpaceToPosition()` is what puts it somewhere else.",
+        "doc": "Adds a Space to the end of one display.\n\nParameters:\n * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * macOS always adds the new Space last. Use `Yabai:moveSpaceToPosition()` to move it.",
         "name": "createSpaceOnDisplay",
-        "notes": [],
+        "notes": [
+          " * macOS always adds the new Space last. Use `Yabai:moveSpaceToPosition()` to move it."
+        ],
         "parameters": [
           " * displayIndex - The yabai display number, as reported by `Yabai:listDisplays()`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "macOS always appends: neither backend can insert a Space at a chosen position, so the new Space lands last and `Yabai:moveSpaceToPosition()` is what puts it somewhere else."
+          ""
         ],
         "signature": "Yabai:createSpaceOnDisplay(displayIndex) -> self",
         "stripped_doc": [
@@ -1276,19 +1304,20 @@
       {
         "def": "Yabai:deleteById(id) -> self",
         "desc": "Deletes one Space, named by its stable Space id.",
-        "doc": "Deletes one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nRe-reads every Space before acting. The id the chooser handed back is stable, but the Mission Control position both backends select on is not, and the list may be seconds old by the time a choice is made, so the position is resolved from the id here and the Space is re-checked for having become active or last-on-its-screen in the meantime.\n\nOne Space per invocation, deliberately. Those positions renumber the moment a Space goes away, so a batch loop is a loop whose target drifts under it.",
+        "doc": "Deletes one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Asks first when the Space has windows, unless `Yabai.confirmWhenWindows` is `false`.\n * Reads the Spaces again before it acts, because the list can be out of date by the time you pick. Refuses a Space that is visible, and the only Space on a display.\n * Deletes one Space per call, because the positions of the others change after each deletion.",
         "name": "deleteById",
-        "notes": [],
+        "notes": [
+          " * Asks first when the Space has windows, unless `Yabai.confirmWhenWindows` is `false`.",
+          " * Reads the Spaces again before it acts, because the list can be out of date by the time you pick. Refuses a Space that is visible, and the only Space on a display.",
+          " * Deletes one Space per call, because the positions of the others change after each deletion."
+        ],
         "parameters": [
           " * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Re-reads every Space before acting. The id the chooser handed back is stable, but the Mission Control position both backends select on is not, and the list may be seconds old by the time a choice is made, so the position is resolved from the id here and the Space is re-checked for having become active or last-on-its-screen in the meantime.",
-          "",
-          "One Space per invocation, deliberately. Those positions renumber the moment a Space goes away, so a batch loop is a loop whose target drifts under it."
+          ""
         ],
         "signature": "Yabai:deleteById(id) -> self",
         "stripped_doc": [
@@ -1300,17 +1329,19 @@
       {
         "def": "Yabai:enterModal() -> self",
         "desc": "Enters the modal at the verb list.",
-        "doc": "Enters the modal at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat the leader hotkey is bound to. Any half-finished flow is abandoned, so this always starts from the verb list, and every letter and digit belongs to the modal until it is left: by finishing a verb, by Escape at the verb list, or by `Yabai.modalTimeout` seconds of doing nothing.",
+        "doc": "Enters the modal at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * The `modal` hotkey calls this. It drops any half-finished command and starts at the verb list.\n * The modal takes every letter and digit until you finish a command, press Escape at the verb list, or press nothing for `Yabai.modalTimeout` seconds.",
         "name": "enterModal",
-        "notes": [],
+        "notes": [
+          " * The `modal` hotkey calls this. It drops any half-finished command and starts at the verb list.",
+          " * The modal takes every letter and digit until you finish a command, press Escape at the verb list, or press nothing for `Yabai.modalTimeout` seconds."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What the leader hotkey is bound to. Any half-finished flow is abandoned, so this always starts from the verb list, and every letter and digit belongs to the modal until it is left: by finishing a verb, by Escape at the verb list, or by `Yabai.modalTimeout` seconds of doing nothing."
+          ""
         ],
         "signature": "Yabai:enterModal() -> self",
         "stripped_doc": [
@@ -1322,17 +1353,18 @@
       {
         "def": "Yabai:exitModal() -> self",
         "desc": "Leaves the modal and takes the panel down.",
-        "doc": "Leaves the modal and takes the panel down.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nAny half-finished flow is left alone rather than dropped, which is what lets `Yabai:searchHere()` hand it to the chooser mid-verb.",
+        "doc": "Leaves the modal and takes the panel down.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Keeps a half-finished command, so that `Yabai:searchHere()` can continue it in the chooser.",
         "name": "exitModal",
-        "notes": [],
+        "notes": [
+          " * Keeps a half-finished command, so that `Yabai:searchHere()` can continue it in the chooser."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Any half-finished flow is left alone rather than dropped, which is what lets `Yabai:searchHere()` hand it to the chooser mid-verb."
+          ""
         ],
         "signature": "Yabai:exitModal() -> self",
         "stripped_doc": [
@@ -1344,17 +1376,19 @@
       {
         "def": "Yabai:focusSpaceById(id) -> self",
         "desc": "Switches to one Space, named by its stable Space id.",
-        "doc": "Switches to one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nyabai goes first. Mission Control is the fallback. yabai 7.1.25 on macOS 27 with SIP on reports success for `space --focus` and changes nothing. After such a silent failure, the Spoon presses the button of the Space in Mission Control. It then skips yabai for focus until the next `Yabai:start()`.",
+        "doc": "Switches to one Space, named by its stable Space id.\n\nParameters:\n * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Uses yabai first, and Mission Control when yabai fails.\n * With System Integrity Protection on, yabai 7.1.25 on macOS 27 can report success and change nothing. After that happens once, the Spoon uses Mission Control until the next `Yabai:start()`.",
         "name": "focusSpaceById",
-        "notes": [],
+        "notes": [
+          " * Uses yabai first, and Mission Control when yabai fails.",
+          " * With System Integrity Protection on, yabai 7.1.25 on macOS 27 can report success and change nothing. After that happens once, the Spoon uses Mission Control until the next `Yabai:start()`."
+        ],
         "parameters": [
           " * id - The Space id, as reported by `Yabai:listSpaces()` or `hs.spaces`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai goes first. Mission Control is the fallback. yabai 7.1.25 on macOS 27 with SIP on reports success for `space --focus` and changes nothing. After such a silent failure, the Spoon presses the button of the Space in Mission Control. It then skips yabai for focus until the next `Yabai:start()`."
+          ""
         ],
         "signature": "Yabai:focusSpaceById(id) -> self",
         "stripped_doc": [
@@ -1365,30 +1399,31 @@
       },
       {
         "def": "Yabai:focusWindowById(winId) -> self",
-        "desc": "Focuses one window, following it onto whatever Space it is on.",
-        "doc": "Focuses one window, following it onto whatever Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNeeds nothing from yabai's scripting addition, and `hs.window:focus()` stands behind it, so this is the one window verb that works everywhere.",
+        "desc": "Focuses one window and switches to the Space it is on.",
+        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it.",
         "name": "focusWindowById",
-        "notes": [],
+        "notes": [
+          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it."
+        ],
         "parameters": [
           " * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Needs nothing from yabai's scripting addition, and `hs.window:focus()` stands behind it, so this is the one window verb that works everywhere."
+          ""
         ],
         "signature": "Yabai:focusWindowById(winId) -> self",
         "stripped_doc": [
-          "Focuses one window, following it onto whatever Space it is on.",
+          "Focuses one window and switches to the Space it is on.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:hide() -> self",
-        "desc": "Closes the chooser, abandoning any half-finished flow.",
-        "doc": "Closes the chooser, abandoning any half-finished flow.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object",
+        "desc": "Closes the chooser and the modal, and drops any half-finished command.",
+        "doc": "Closes the chooser and the modal, and drops any half-finished command.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object",
         "name": "hide",
         "notes": [],
         "parameters": [
@@ -1400,29 +1435,30 @@
         ],
         "signature": "Yabai:hide() -> self",
         "stripped_doc": [
-          "Closes the chooser, abandoning any half-finished flow.",
+          "Closes the chooser and the modal, and drops any half-finished command.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:keymap() -> table",
-        "desc": "Reports the keys the level currently on the panel answers to.",
-        "doc": "Reports the keys the level currently on the panel answers to.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nFor prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen.",
+        "desc": "Returns the keys that work at the level the panel shows.",
+        "doc": "Returns the keys that work at the level the panel shows.\n\nParameters:\n * None\n\nReturns:\n * A table mapping each live key to the text of the row it would choose, empty outside the modal\n\nNotes:\n * In the Console, `hs.inspect(spoon.Yabai:keymap())` prints them.",
         "name": "keymap",
-        "notes": [],
+        "notes": [
+          " * In the Console, `hs.inspect(spoon.Yabai:keymap())` prints them."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table mapping each live key to the text of the row it would choose, empty outside the modal",
-          "",
-          "For prodding from the Console: `hs.inspect(spoon.Yabai:keymap())` is the quickest way to see what a level assigned without reading the panel off the screen."
+          ""
         ],
         "signature": "Yabai:keymap() -> table",
         "stripped_doc": [
-          "Reports the keys the level currently on the panel answers to.",
+          "Returns the keys that work at the level the panel shows.",
           ""
         ],
         "type": "Method"
@@ -1430,17 +1466,18 @@
       {
         "def": "Yabai:listDisplays(done) -> self",
         "desc": "Lists the attached displays, with the number of Spaces on each.",
-        "doc": "Lists the attached displays, with the number of Spaces on each.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`\n\nReturns:\n * The Yabai object\n\n`index` is yabai's display number, which is what every yabai display selector wants, and `screen` is the matching `hs.screen` for the fallbacks, which speak in screen objects instead.",
+        "doc": "Lists the attached displays, with the number of Spaces on each.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the display number that yabai uses. `screen` is the matching `hs.screen`.",
         "name": "listDisplays",
-        "notes": [],
+        "notes": [
+          " * `index` is the display number that yabai uses. `screen` is the matching `hs.screen`."
+        ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `index`, `name`, `spaceCount`, `isActive` and `screen`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`index` is yabai's display number, which is what every yabai display selector wants, and `screen` is the matching `hs.screen` for the fallbacks, which speak in screen objects instead."
+          ""
         ],
         "signature": "Yabai:listDisplays(done) -> self",
         "stripped_doc": [
@@ -1452,19 +1489,19 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read\n\nReturns:\n * The Yabai object\n\n`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n\nAsynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
         "name": "listSpaces",
-        "notes": [],
+        "notes": [
+          " * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
+          " * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`."
+        ],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the world could not be read",
+          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`index` is yabai's selector and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
-          "",
-          "Asynchronous because the yabai path is: three socket queries, none of which may block the runloop. Exposed for prodding from the Console, where `hs.inspect` on the result is the fastest way to see what the chooser is about to show."
+          ""
         ],
         "signature": "Yabai:listSpaces(done) -> self",
         "stripped_doc": [
@@ -1475,24 +1512,23 @@
       },
       {
         "def": "Yabai:listWindows(done) -> self",
-        "desc": "Lists every window that is not our own, with the Space it is on.",
-        "doc": "Lists every window that is not our own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nOwn windows are excluded by pid rather than by application name. `hs.window:application()` logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a guard written on it fails open; the pid a window already carries cannot.\n\nMinimized windows are left out unless `Yabai.showMinimized` is set. They have no Space in any useful sense, and `DeminimizeWindow` is the Spoon that deals with them.",
+        "desc": "Lists every window except Hammerspoon's own, with the Space it is on.",
+        "doc": "Lists every window except Hammerspoon's own, with the Space it is on.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Leaves out minimized windows unless `Yabai.showMinimized` is set.",
         "name": "listWindows",
-        "notes": [],
+        "notes": [
+          " * Leaves out minimized windows unless `Yabai.showMinimized` is set."
+        ],
         "parameters": [
           " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `winId`, `appName`, `title`, `spaceId`, `spaceIndex`, `spaceName`, `displayIndex` and `minimized`",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Own windows are excluded by pid rather than by application name. `hs.window:application()` logs from Hammerspoon's C layer and returns nil transiently even for a live process, so a guard written on it fails open; the pid a window already carries cannot.",
-          "",
-          "Minimized windows are left out unless `Yabai.showMinimized` is set. They have no Space in any useful sense, and `DeminimizeWindow` is the Spoon that deals with them."
+          ""
         ],
         "signature": "Yabai:listWindows(done) -> self",
         "stripped_doc": [
-          "Lists every window that is not our own, with the Space it is on.",
+          "Lists every window except Hammerspoon's own, with the Space it is on.",
           ""
         ],
         "type": "Method"
@@ -1500,9 +1536,11 @@
       {
         "def": "Yabai:moveSpaceToDisplay(id, displayIndex) -> self",
         "desc": "Sends a whole Space, and everything on it, to another display.",
-        "doc": "Sends a whole Space, and everything on it, to another display.\n\nParameters:\n * id - The Space id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nyabai only, for the same reason as `Yabai:moveSpaceToPosition()`: `hs.spaces` cannot move a Space between displays at all.",
+        "doc": "Sends a whole Space, and everything on it, to another display.\n\nParameters:\n * id - The Space id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai with its scripting addition, like `Yabai:moveSpaceToPosition()`.",
         "name": "moveSpaceToDisplay",
-        "notes": [],
+        "notes": [
+          " * Needs yabai with its scripting addition, like `Yabai:moveSpaceToPosition()`."
+        ],
         "parameters": [
           " * id - The Space id to send",
           " * displayIndex - The yabai display number to send it to",
@@ -1510,8 +1548,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai only, for the same reason as `Yabai:moveSpaceToPosition()`: `hs.spaces` cannot move a Space between displays at all."
+          ""
         ],
         "signature": "Yabai:moveSpaceToDisplay(id, displayIndex) -> self",
         "stripped_doc": [
@@ -1523,9 +1560,12 @@
       {
         "def": "Yabai:moveSpaceToPosition(id, position) -> self",
         "desc": "Moves a Space to another Mission Control position on the display it is already on.",
-        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nyabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.\n\nSystem Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb.",
+        "doc": "Moves a Space to another Mission Control position on the display it is already on.\n\nParameters:\n * id - The Space id to move\n * position - The Mission Control position to move it to, counted across all displays as yabai counts them\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai with its scripting addition, because `hs.spaces` cannot reorder Spaces.\n * Fails at once while System Integrity Protection is fully on, because the scripting addition cannot load. The panel shows the verb in grey.",
         "name": "moveSpaceToPosition",
-        "notes": [],
+        "notes": [
+          " * Needs yabai with its scripting addition, because `hs.spaces` cannot reorder Spaces.",
+          " * Fails at once while System Integrity Protection is fully on, because the scripting addition cannot load. The panel shows the verb in grey."
+        ],
         "parameters": [
           " * id - The Space id to move",
           " * position - The Mission Control position to move it to, counted across all displays as yabai counts them",
@@ -1533,10 +1573,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai only, and only with its scripting addition loaded. `hs.spaces` can create, remove and switch Spaces. It cannot reorder them. No other backend can reorder a Space. The error says this and does not claim a fallback.",
-          "",
-          "System Integrity Protection blocks the scripting addition. While it is on, this method fails at once and the panel greys the verb."
+          ""
         ],
         "signature": "Yabai:moveSpaceToPosition(id, position) -> self",
         "stripped_doc": [
@@ -1548,9 +1585,11 @@
       {
         "def": "Yabai:moveWindowToDisplay(winId, displayIndex) -> self",
         "desc": "Sends one window to another display.",
-        "doc": "Sends one window to another display.\n\nParameters:\n * winId - The window id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\n`hs.window:moveToScreen()` stands behind yabai here and genuinely works, because moving a window between displays does not cross a Space and so needs no scripting addition.",
+        "doc": "Sends one window to another display.\n\nParameters:\n * winId - The window id to send\n * displayIndex - The yabai display number to send it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Without yabai, it uses `hs.window:moveToScreen()`, which can move a window between displays.",
         "name": "moveWindowToDisplay",
-        "notes": [],
+        "notes": [
+          " * Without yabai, it uses `hs.window:moveToScreen()`, which can move a window between displays."
+        ],
         "parameters": [
           " * winId - The window id to send",
           " * displayIndex - The yabai display number to send it to",
@@ -1558,8 +1597,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "`hs.window:moveToScreen()` stands behind yabai here and genuinely works, because moving a window between displays does not cross a Space and so needs no scripting addition."
+          ""
         ],
         "signature": "Yabai:moveWindowToDisplay(winId, displayIndex) -> self",
         "stripped_doc": [
@@ -1571,9 +1609,11 @@
       {
         "def": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "desc": "Moves one window to another Space.",
-        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nyabai is the real path here. `hs.spaces.moveWindowToSpace()` is tried behind it and reported honestly, but it has been a silent no-op since macOS 15 -- it returns success and moves nothing -- which is why the result is polled rather than believed. `SummonWindow` carries a third rung that borrows the mouse pointer to drag the window across in Mission Control; it is deliberately not duplicated here.",
+        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
         "name": "moveWindowToSpace",
-        "notes": [],
+        "notes": [
+          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert."
+        ],
         "parameters": [
           " * winId - The window id to move",
           " * spaceId - The stable Space id to move it to",
@@ -1581,8 +1621,7 @@
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "yabai is the real path here. `hs.spaces.moveWindowToSpace()` is tried behind it and reported honestly, but it has been a silent no-op since macOS 15 -- it returns success and moves nothing -- which is why the result is polled rather than believed. `SummonWindow` carries a third rung that borrows the mouse pointer to drag the window across in Mission Control; it is deliberately not duplicated here."
+          ""
         ],
         "signature": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "stripped_doc": [
@@ -1593,44 +1632,46 @@
       },
       {
         "def": "Yabai:onKey(char) -> self",
-        "desc": "Routes one keystroke against the level currently on the panel.",
-        "doc": "Routes one keystroke against the level currently on the panel.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nEvery letter and digit reaches this, bound or not. One with nothing behind it is swallowed and reported in the panel's footer, because a modal that lets a stray keystroke through into the window underneath is worse than one that says no.",
+        "desc": "Handles one key press for the level that the panel shows.",
+        "doc": "Handles one key press for the level that the panel shows.\n\nParameters:\n * char - The single character the modal was handed\n\nReturns:\n * The Yabai object\n\nNotes:\n * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath.",
         "name": "onKey",
-        "notes": [],
+        "notes": [
+          " * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath."
+        ],
         "parameters": [
           " * char - The single character the modal was handed",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Every letter and digit reaches this, bound or not. One with nothing behind it is swallowed and reported in the panel's footer, because a modal that lets a stray keystroke through into the window underneath is worse than one that says no."
+          ""
         ],
         "signature": "Yabai:onKey(char) -> self",
         "stripped_doc": [
-          "Routes one keystroke against the level currently on the panel.",
+          "Handles one key press for the level that the panel shows.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:searchHere() -> self",
-        "desc": "Leaves the modal and reopens the same half-finished operation in the chooser.",
-        "doc": "Leaves the modal and reopens the same half-finished operation in the chooser.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat `/` does. The two front ends push and pop the same flow, so the chooser opens on the level the modal was standing on with every pick so far intact, and a window that is easier to find by typing is found by typing.",
+        "desc": "Leaves the modal and continues the same command in the chooser.",
+        "doc": "Leaves the modal and continues the same command in the chooser.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * `/` calls this. The chooser opens at the same level and keeps every choice you made so far.",
         "name": "searchHere",
-        "notes": [],
+        "notes": [
+          " * `/` calls this. The chooser opens at the same level and keeps every choice you made so far."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What `/` does. The two front ends push and pop the same flow, so the chooser opens on the level the modal was standing on with every pick so far intact, and a window that is easier to find by typing is found by typing."
+          ""
         ],
         "signature": "Yabai:searchHere() -> self",
         "stripped_doc": [
-          "Leaves the modal and reopens the same half-finished operation in the chooser.",
+          "Leaves the modal and continues the same command in the chooser.",
           ""
         ],
         "type": "Method"
@@ -1638,17 +1679,18 @@
       {
         "def": "Yabai:show() -> self",
         "desc": "Opens the chooser at the verb list.",
-        "doc": "Opens the chooser at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nWhat the menubar item's click opens, and what `Yabai:searchHere()` falls back to. Any half-finished flow is abandoned, so this always starts from the top; `/` inside the modal is the way to open the chooser mid-verb instead.",
+        "doc": "Opens the chooser at the verb list.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Drops any half-finished command. To continue a command from the modal in the chooser, press `/` or call `Yabai:searchHere()`.",
         "name": "show",
-        "notes": [],
+        "notes": [
+          " * Drops any half-finished command. To continue a command from the modal in the chooser, press `/` or call `Yabai:searchHere()`."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "What the menubar item's click opens, and what `Yabai:searchHere()` falls back to. Any half-finished flow is abandoned, so this always starts from the top; `/` inside the modal is the way to open the chooser mid-verb instead."
+          ""
         ],
         "signature": "Yabai:show() -> self",
         "stripped_doc": [
@@ -1659,22 +1701,23 @@
       },
       {
         "def": "Yabai:showLevel() -> self",
-        "desc": "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.",
-        "doc": "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nThe modal's half of `Yabai:showStep()`, and the direct counterpart of `Yabai:showOperand()`. Both read the same flow and the same operand builders; only the rendering differs.",
+        "desc": "Redraws the panel for the current level: the verb list, or one operand.",
+        "doc": "Redraws the panel for the current level: the verb list, or one operand.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Has an effect only while the modal is open.",
         "name": "showLevel",
-        "notes": [],
+        "notes": [
+          " * Has an effect only while the modal is open."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "The modal's half of `Yabai:showStep()`, and the direct counterpart of `Yabai:showOperand()`. Both read the same flow and the same operand builders; only the rendering differs."
+          ""
         ],
         "signature": "Yabai:showLevel() -> self",
         "stripped_doc": [
-          "Rebuilds the panel for wherever the flow currently stands: the verb list, or one operand level.",
+          "Redraws the panel for the current level: the verb list, or one operand.",
           ""
         ],
         "type": "Method"
@@ -1701,44 +1744,47 @@
       },
       {
         "def": "Yabai:status() -> table",
-        "desc": "Reports what the Spoon currently thinks the world looks like.",
-        "doc": "Reports what the Spoon currently thinks the world looks like.\n\nParameters:\n * None\n\nReturns:\n * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`\n\nFor prodding from the Console. `hs.inspect(spoon.Yabai:status())` is the quickest way to tell whether yabai was found and whether a flow is half-finished. `verb` and `step` read the same whichever front end put them there.",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed.\n * `verb` and `step` describe a half-finished command, from the modal or the chooser.",
         "name": "status",
-        "notes": [],
+        "notes": [
+          " * `yabai` is the path of the binary, or `false` when yabai is off or not installed.",
+          " * `verb` and `step` describe a half-finished command, from the modal or the chooser."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * A table carrying `running`, `yabai`, `modalActive`, `level`, `chooserVisible`, `verb`, `step`, `menubar` and `pendingTasks`",
-          "",
-          "For prodding from the Console. `hs.inspect(spoon.Yabai:status())` is the quickest way to tell whether yabai was found and whether a flow is half-finished. `verb` and `step` read the same whichever front end put them there."
+          ""
         ],
         "signature": "Yabai:status() -> table",
         "stripped_doc": [
-          "Reports what the Spoon currently thinks the world looks like.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
       },
       {
         "def": "Yabai:stop() -> self",
-        "desc": "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.",
-        "doc": "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nAny hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "desc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
+        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The Yabai object",
-          "",
-          "Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "Yabai:stop() -> self",
         "stripped_doc": [
-          "Tears down the modal, the panel, the menubar item, the watcher, the chooser and anything still in flight.",
+          "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
           ""
         ],
         "type": "Method"
