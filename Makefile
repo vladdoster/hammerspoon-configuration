@@ -5,7 +5,20 @@ SHELL = /bin/zsh
 LUA_FILES := $(shell find . -name '.?*' -prune -o -name '*.lua' -print)
 MD_FILES := $(shell find . -name '.?*' -prune -o -name '*.md' -print)
 
-.PHONY: help format-md format-lua format clean docs
+LUA ?= lua
+LUAC ?= luac
+STYLUA_FLAGS := \
+	--call-parentheses Always \
+	--collapse-simple-statement ConditionalOnly \
+	--column-width 120 \
+	--indent-type Spaces \
+	--indent-width 2 \
+	--line-endings Unix \
+	--no-editorconfig \
+	--quote-style AutoPreferDouble \
+	--sort-requires
+
+.PHONY: help format-md format-lua format check test doctor clean docs
 
 help: ## Display all Makefile targets
 	@grep -E '^.*[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -17,20 +30,25 @@ format-md: ## Format markdown via mdformat
 	@echo "\033[36mFormatted markdown\033[0m"
 
 format-lua: ## Format lua via stylua
-	stylua \
-		--call-parentheses Always \
-		--collapse-simple-statement ConditionalOnly \
-		--column-width 120 \
-		--indent-type Spaces \
-		--indent-width 2 \
-		--line-endings Unix \
-		--no-editorconfig \
-		--quote-style AutoPreferDouble \
-		--sort-requires \
-		$(LUA_FILES)
+	stylua $(STYLUA_FLAGS) $(LUA_FILES)
 	@echo "\033[36mFormatted lua\033[0m"
 
 format: format-lua format-md ## Format lua and markdown
+
+check: ## Check lua syntax and formatting without changing a file
+	@for file in $(LUA_FILES); do $(LUAC) -p "$$file" || exit 1; done
+	stylua --check $(STYLUA_FLAGS) $(LUA_FILES)
+
+test: ## Run the tests in plain lua, without Hammerspoon
+	@for file in $(wildcard tests/*_test.lua); do $(LUA) "$$file" || exit 1; done
+
+doctor: ## Check the macOS features the Spoons rely on. Opens Mission Control for a moment
+	@out="$$(mktemp -t doctor)"; \
+	hs -c "DOCTOR_OUT = [[$$out]]; dofile([[$(CURDIR)/tests/doctor.lua]])" </dev/null >/dev/null 2>&1; \
+	for try in 1 2 3 4 5 6 7 8 9 10; do grep -q '^done' "$$out" && break; sleep 0.5; done; \
+	[ -s "$$out" ] || echo 'error: no answer from Hammerspoon' >&2; \
+	grep -v '^done' "$$out"; \
+	grep -q '^done ok' "$$out"
 
 # Spoons that live here as source rather than as SpoonInstall downloads. Keep this list in
 # sync with the !Spoons/*.spoon negations in .gitignore -- both encode the same fact, and
@@ -54,7 +72,7 @@ docs: ## Regenerate first-party Spoon docs.json with deterministic key order
 	@for spoon in $(DOC_SPOONS); do \
 		dir="$(CURDIR)/Spoons/$$spoon.spoon"; \
 		tmp="$$(mktemp -t docsjson)"; \
-		why="$$(hs -c "local ok, out = pcall(hs.doc.builder.genJSON, [['$$dir']]) ; if not ok then return out end ; local f = io.open([[$$tmp]], 'w') ; if not f then return end ; f:write(out) ; f:close()" 2>&1)"; \
+		why="$$(hs -c "local ok, out = pcall(hs.doc.builder.genJSON, [['$$dir']]) ; if not ok then return out end ; local f = io.open([[$$tmp]], 'w') ; if not f then return end ; f:write(out) ; f:close()" </dev/null 2>&1)"; \
 		if [ ! -s "$$tmp" ]; then \
 			rm -f "$$tmp"; \
 			echo "error: genJSON produced nothing for $$spoon: $${why:-no answer from Hammerspoon}" >&2; \
