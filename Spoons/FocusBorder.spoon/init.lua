@@ -32,7 +32,7 @@ obj.borderWidth = 2
 --- Variable
 --- Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.
 ---
---- The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.
+--- The colour is fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.
 obj.borderColor = { red = 1, green = 0, blue = 0, alpha = 0.9 }
 
 --- FocusBorder.cornerRadius
@@ -74,7 +74,7 @@ obj.startRetry = 1.0
 
 --- FocusBorder.fullTolerance
 --- Variable
---- Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`.
+--- How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`.
 obj.fullTolerance = 2
 
 -- Internal state
@@ -596,7 +596,7 @@ end
 ---  * The FocusBorder object
 ---
 --- Notes:
----  * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `FocusBorder:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   self:detach()
   self:detachApp()

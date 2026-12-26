@@ -42,7 +42,7 @@ obj.historySize = 50
 
 --- ClipboardHistory.maxItemSize
 --- Variable
---- Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).
+--- Largest text copy to record, in bytes. Defaults to `102400` (100 KB).
 ---
 --- For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.
 --- A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.
@@ -50,7 +50,7 @@ obj.maxItemSize = 100 * 1024
 
 --- ClipboardHistory.maxImageSize
 --- Variable
---- Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).
+--- Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).
 ---
 --- Large enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.
 --- Each image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size.
@@ -1025,7 +1025,7 @@ end
 ---  * The ClipboardHistory object
 ---
 --- Notes:
----  * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   -- First, before any handle is dropped: a debounced save holds the last few copies
   self:saveNow()

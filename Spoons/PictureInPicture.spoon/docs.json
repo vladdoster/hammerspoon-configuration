@@ -77,11 +77,11 @@
       {
         "def": "PictureInPicture:stop() -> self",
         "desc": "Stops tracking the front application and removes the menubar item.",
-        "doc": "Stops tracking the front application and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The PictureInPicture object\n\nNotes:\n * Clears the record of browsers that refused Apple Events.\n * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops tracking the front application and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The PictureInPicture object\n\nNotes:\n * Clears the record of browsers that refused Apple Events.\n * Hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
           " * Clears the record of browsers that refused Apple Events.",
-          " * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -430,11 +430,11 @@
       {
         "def": "PictureInPicture:stop() -> self",
         "desc": "Stops tracking the front application and removes the menubar item.",
-        "doc": "Stops tracking the front application and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The PictureInPicture object\n\nNotes:\n * Clears the record of browsers that refused Apple Events.\n * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops tracking the front application and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The PictureInPicture object\n\nNotes:\n * Clears the record of browsers that refused Apple Events.\n * Hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
           " * Clears the record of browsers that refused Apple Events.",
-          " * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",

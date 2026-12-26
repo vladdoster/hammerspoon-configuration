@@ -45,7 +45,7 @@ obj.raiseMinGap = 0.20
 
 --- PinnedWindows.frameTolerance
 --- Variable
---- Points; a frame closer than this to the target counts as "already correct". Defaults to `2`.
+--- How far a frame can be from its target and still count as correct, in points. Defaults to `2`.
 obj.frameTolerance = 2
 
 --- PinnedWindows.suppressEcho
@@ -62,7 +62,7 @@ obj.failLimit = 5
 
 --- PinnedWindows.failWindow
 --- Variable
---- Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`.
+--- Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`.
 obj.failWindow = 2.0
 
 --- PinnedWindows.spaceSettle
@@ -1217,7 +1217,7 @@ end
 ---  * The PinnedWindows object
 ---
 --- Notes:
----  * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   self:unpinAll()
   self:stopEnforcement()

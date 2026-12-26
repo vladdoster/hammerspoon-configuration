@@ -65,7 +65,7 @@ obj.menubarTitle = "⊞"
 ---
 --- An empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.
 ---
---- Only deletion asks first. You can undo the other verbs by doing them again.
+--- Only deletion asks first. You can reverse the other verbs, for example by deleting a Space you created.
 obj.confirmWhenWindows = true
 
 --- Yabai.countFloating
@@ -110,7 +110,7 @@ obj.verifyTimeout = 1.5
 
 --- Yabai.verifyInterval
 --- Variable
---- Seconds between those checks. Defaults to `0.15`.
+--- Seconds between checks that a verb took effect. Defaults to `0.15`.
 obj.verifyInterval = 0.15
 
 --- Yabai.hintKeys
@@ -605,12 +605,14 @@ end
 --- Builds the current Space model and hands it to a callback.
 ---
 --- Parameters:
----  * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read
+---  * done - A function called as `done(entries, err)`
 ---
 --- Returns:
 ---  * The Yabai object
 ---
 --- Notes:
+---  * `entries` is an array of tables with `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason` keys.
+---  * When the Spaces could not be read, `entries` is nil and `err` says why.
 ---  * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.
 ---  * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.
 function obj:listSpaces(done)
@@ -2570,7 +2572,7 @@ end
 ---  * The Yabai object
 ---
 --- Notes:
----  * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `Yabai:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   if not self.running then return self end
   self.running = false
