@@ -1,0 +1,33 @@
+# vim: set expandtab filetype=yaml shiftwidth=2 softtabstop=2 tabstop=2:
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lua:
+    name: Lua
+    runs-on: ubuntu-latest
+    env:
+      STYLUA_URL: https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip
+      STYLUA_SHA256: 0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install lua and stylua
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes lua5.4
+          curl --fail --location --output "$RUNNER_TEMP/stylua.zip" "$STYLUA_URL"
+          echo "$STYLUA_SHA256  $RUNNER_TEMP/stylua.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/stylua.zip" -d "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/stylua"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check syntax and formatting
+        run: make SHELL=/bin/bash LUAC=luac5.4 check
+      - name: Run the tests
+        run: make SHELL=/bin/bash LUA=lua5.4 test
