@@ -650,6 +650,18 @@ function obj:disableNativeFloat(entry)
   self.logger.f("%s: turned native float back off", entry.appName)
 end
 
+function obj:toggleFloat(entry)
+  local win, nf = resolve(entry), entry.nativeFloat
+  if not win then return end
+  -- Before the click, which can wait for a focus change: an unpin in between has to see the new state
+  nf.on, nf.clickedAt = not nf.on, hs.timer.secondsSinceEpoch()
+  self:withKeyWindow(win, function(app)
+    if app:selectMenuItem(nf.path) then return end
+    nf.on, nf.clickedAt = not nf.on, nil
+    self.logger.wf("could not select menu item %s", table.concat(nf.path, " > "))
+  end)
+end
+
 -- Pin lifecycle
 
 function obj:pin(win)
@@ -796,13 +808,7 @@ function obj:pinSubmenu(entry)
       title = "Always on Top - " .. entry.appName .. "’s “" .. entry.nativeFloat.title .. "”",
       checked = entry.nativeFloat.on,
       fn = function()
-        local win = resolve(entry)
-        if not win then return end
-        self:withKeyWindow(win, function(app)
-          app:selectMenuItem(entry.nativeFloat.path)
-        end)
-        entry.nativeFloat.on = not entry.nativeFloat.on
-        entry.nativeFloat.clickedAt = hs.timer.secondsSinceEpoch()
+        self:toggleFloat(entry)
       end,
     }
   elseif entry.nativeFloat == false then
