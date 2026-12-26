@@ -182,6 +182,70 @@ test("yabai: the menu bar is not listed as a window", function()
   equal(titles(), "w1, w3", "windows with the minimized one")
 end)
 
+test("yabai: a fullscreen window leaves fullscreen to move", function()
+  -- Desktops 101 and 102, and the window in fullscreen Space 200. It came from Desktop 1
+  local function setup(refuses)
+    local space, moves, alerts = 200, {}, {}
+    fake.install({
+      alert = {
+        show = function(message)
+          alerts[#alerts + 1] = message
+        end,
+      },
+      screen = {
+        allScreens = function()
+          return {}
+        end,
+      },
+      spaces = {
+        moveWindowToSpace = function(_, target)
+          if space == 200 then return nil, "source space is not a user space" end
+          moves[#moves + 1] = target
+          space = target
+          return true
+        end,
+        windowSpaces = function()
+          return { space }
+        end,
+      },
+    })
+    local yabai = fake.load("Yabai")
+    function yabai.listSpaces(_, done)
+      done({
+        { id = 101, index = 1, number = 1 },
+        { id = 102, index = 2, number = 2 },
+        { id = 200, index = 3, isFullscreen = true },
+      })
+    end
+    yabai.listedWindows[7] = {
+      setFullScreen = function(_, state)
+        if refuses or state then return end
+        hs.timer.doAfter(1, function()
+          space = 101
+        end)
+      end,
+    }
+    return function(target)
+      yabai:moveWindowToSpace(7, target)
+      fake.advance(10)
+      return space, #moves, alerts[#alerts]
+    end
+  end
+
+  local space, moves, alert = setup()(101)
+  equal(space, 101, "Space, back to its own desktop")
+  equal(moves, 0, "moves, back to its own desktop")
+  equal(alert, "Moved window to Desktop 1", "alert")
+
+  space, moves = setup()(102)
+  equal(space, 102, "Space, on to another desktop")
+  equal(moves, 1, "moves, on to another desktop")
+
+  space, moves, alert = setup(true)(101)
+  equal(space, 200, "Space of a window that stays fullscreen")
+  equal(alert:match("it did not leave fullscreen"), "it did not leave fullscreen", "alert")
+end)
+
 test("yabai: desktops have the same number with and without yabai", function()
   local spaces = { LEFT = { 10, 11 }, RIGHT = { 30, 31 } }
   fake.install({
