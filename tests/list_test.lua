@@ -92,3 +92,26 @@ test("list: SummonWindow finds an id from candidates()", function()
   summon:summonById(1)
   equal(tried, 1, "window it tried to move")
 end)
+
+test("list: a diagnosis leaves the rows of DeminimizeWindow alone", function()
+  local windows = { window(1), window(2) }
+  local deminimize = setup("DeminimizeWindow", windows)
+  deminimize:show()
+  windows[2] = nil
+  local report
+  deminimize:diagnose(function(text)
+    report = text
+  end)
+  equal(report:match("Restorable: (%d)"), "1", "windows found by diagnose()")
+  equal(deminimize.byId[2] ~= nil, true, "window behind the second row")
+end)
+
+test("list: DeminimizeWindow finds an id from collect()", function()
+  local deminimize, tried = setup("DeminimizeWindow", { window(1) }), nil
+  function deminimize.runLadder(_, ctx)
+    tried = ctx.winId
+  end
+  deminimize:collect(function() end)
+  deminimize:restoreById(1)
+  equal(tried, 1, "window it tried to restore")
+end)
