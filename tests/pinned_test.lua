@@ -93,3 +93,20 @@ test("pinned: only a whole menu title counts as a float option", function()
   equal(find("Always on Top"), true, "the option")
   equal(find("Keep a window always on top - Stack Exchange"), false, "a page in the History menu")
 end)
+
+test("pinned: a float option that could not be clicked keeps its state", function()
+  local pinned = setup()
+  local win = window(1, "Player")
+  front = win
+  local float = { path = { "Window", "Float on Top" }, title = "Float on Top", on = true }
+  local entry = { id = 1, win = win, appName = "Player", nativeFloat = float }
+  local function click()
+    pinned:pinSubmenu(entry)[4].fn()
+    fake.advance(5)
+  end
+  click()
+  equal(float.on, false, "state after a click")
+  win.application().selectMenuItem = function() end
+  click()
+  equal(float.on, false, "state after a failed click")
+end)
