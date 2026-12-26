@@ -221,7 +221,7 @@
       {
         "def": "FocusBorder.borderWidth",
         "desc": "Width in points of the band drawn outside the window frame. Defaults to `2`.",
-        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nBaked into the canvas at build time, so assigning this does nothing to a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
+        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
         "name": "borderWidth",
         "notes": [],
         "parameters": [],
@@ -230,14 +230,14 @@
         "stripped_doc": [
           "Width in points of the band drawn outside the window frame. Defaults to `2`.",
           "",
-          "Baked into the canvas at build time, so assigning this does nothing to a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
+          "The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nCarries the same caveat as `FocusBorder.borderWidth`: use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nAlso baked in at build time: use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -246,7 +246,7 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "Carries the same caveat as `FocusBorder.borderWidth`: use `FocusBorder:setColor()` to change it on a running border."
+          "Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
@@ -376,7 +376,7 @@
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nCarries the same caveat as `FocusBorder.borderWidth`: use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nAlso baked in at build time: use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -385,14 +385,14 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "Carries the same caveat as `FocusBorder.borderWidth`: use `FocusBorder:setColor()` to change it on a running border."
+          "Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
       {
         "def": "FocusBorder.borderWidth",
         "desc": "Width in points of the band drawn outside the window frame. Defaults to `2`.",
-        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nBaked into the canvas at build time, so assigning this does nothing to a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
+        "doc": "Width in points of the band drawn outside the window frame. Defaults to `2`.\n\nThe stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.",
         "name": "borderWidth",
         "notes": [],
         "parameters": [],
@@ -401,7 +401,7 @@
         "stripped_doc": [
           "Width in points of the band drawn outside the window frame. Defaults to `2`.",
           "",
-          "Baked into the canvas at build time, so assigning this does nothing to a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
+          "The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds."
         ],
         "type": "Variable"
       },
