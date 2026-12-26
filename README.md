@@ -69,7 +69,7 @@ you type from memory.
 | `m` | Move Window to Space   | window, then Space   |
 | `p` | Send Window to Display | window, then display |
 
-`d` deletes the Space you pick without asking, even when it holds windows, because `init.lua` sets
+`d` deletes the Space you pick and does not ask first, even when it holds windows, because `init.lua` sets
 `confirmWhenWindows = false`. The windows move to another Space. Remove that setting to be asked first.
 
 Press 1 to 9 to pick a Space, display or position by its number. Spaces use the desktop numbers from Mission Control.
@@ -146,8 +146,8 @@ an extension.
 Limitations:
 
 - Nothing outside Chrome can tell whether the extension is installed. If it is missing, the page receives a plain `⌥P`,
-  which can type `π` into a focused text field. The menubar menu names the shortcut it forwards, which is the only clue
-  available.
+  which can type `π` into a focused text field. To check your setup, compare the shortcut in the menubar menu with the
+  one at `chrome://extensions/shortcuts`.
 - Chrome's Picture in Picture is a real Chrome window, unlike Safari's, which macOS hosts out of process in `PIPAgent`.
   It does not take focus when it opens, so the hotkey can still close it. If you click the PiP window itself, the
   shortcut has no tab to act on. Click the page again, or use the control in the PiP window.
@@ -202,8 +202,7 @@ it:
 - `ClipboardHistory`, `PictureInPicture` and `SummonWindow` show a missing-glyph box. Set `menubarTitle` (and, for
   `ClipboardHistory`, `menubarTitlePaused`) to any character you like instead.
 - `PinnedWindows` shows one too, but its glyphs are set inside the Spoon, so changing them means editing its code.
-- `BatteryMonitor` is unaffected until you charge: its icon is a drawn battery, and only the bolt laid inside it while
-  charging is an SF Symbol.
+- `BatteryMonitor` loses only the bolt it shows while charging.
 
 ## Layout
 
@@ -237,7 +236,7 @@ use("FocusBorder", {
 
 The same table takes `disable = true` to switch a Spoon off without deleting its line, and `loglevel = "debug"` to raise
 one Spoon's verbosity. Errors and log output appear in the Hammerspoon Console, and most Spoons also show an on-screen
-alert when an action fails. `make test` runs the tests, and every pull request runs them too.
+alert when an action fails.
 
 ## Adding a Spoon
 
@@ -246,13 +245,13 @@ Two places encode the first-party Spoon list, and they must agree:
 1. A `!Spoons/<Name>.spoon` line in `.gitignore`. Without it, git ignores your Spoon and `make clean` deletes it.
 1. A `use("<Name>", ...)` call in `init.lua`. Without it, your Spoon does not load.
 
-Then run `make docs` to generate its `docs.json`.
+Then run `make docs` to generate its `docs.json`. If your Spoon must save or undo something at quit, also add it to
+`hs.shutdownCallback` in `init.lua`.
 
 ## Gotchas
 
 - **Reload drops your pins.** Pins live only in memory, so a reload clears them. If the Spoon switched on an app's own
-  "always on top" option, that stays on. For a new Spoon that must save or undo something at quit, add it to
-  `hs.shutdownCallback` in `init.lua`.
+  "always on top" option, that stays on.
 - **"Always on top" is emulated.** A pinned window stays above *other* apps only if its own app has an "always on top"
   menu item. The Spoon looks for the exact titles in `floatHints`. Otherwise it can only raise the window above others
   of the same app, because macOS gives no public API to set another app's window level. It does this on every focus
@@ -285,6 +284,8 @@ Run from the repository root; the Makefile uses zsh and relative paths.
 | format-md  | Format every `.md` except `CHANGELOG.md` via mdformat. Needs `uvx` |
 | help       | Display all Makefile targets                                       |
 | test       | Run the tests in plain Lua, without Hammerspoon                    |
+
+Every pull request runs `make check` and `make test`.
 
 `VERSION` and `CHANGELOG.md` are written by the release workflow, which is `workflow_dispatch` only. The release badge
 above therefore reports the last manually dispatched release, not the health of `main`.
