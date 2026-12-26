@@ -33,14 +33,15 @@
       {
         "def": "DeminimizeWindow:collect(done) -> self",
         "desc": "Builds the list of restorable windows and hands it to a callback.",
-        "doc": "Builds the list of restorable windows and hands it to a callback.\n\nParameters:\n * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.\n * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.",
+        "doc": "Builds the list of restorable windows and hands it to a callback.\n\nParameters:\n * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * Stores nothing. An open chooser or menu keeps the list it shows.\n * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.\n * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.",
         "name": "collect",
         "notes": [
+          " * Stores nothing. An open chooser or menu keeps the list it shows.",
           " * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.",
           " * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence."
         ],
         "parameters": [
-          " * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read",
+          " * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported",
           ""
         ],
         "returns": [
@@ -57,10 +58,10 @@
       {
         "def": "DeminimizeWindow:restoreById(winId) -> self",
         "desc": "Restores one minimized window by its window id, onto the current Space.",
-        "doc": "Restores one minimized window by its window id, onto the current Space.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `DeminimizeWindow:collect()`\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.\n * Reads the current Space and the window state again, because a chooser can stay open across a Space change.",
+        "doc": "Restores one minimized window by its window id, onto the current Space.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `DeminimizeWindow:collect()`\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * The window must be minimized, because the Spoon looks the id up among those windows.\n * Reads the current Space and the window state again, because a chooser can stay open across a Space change.",
         "name": "restoreById",
         "notes": [
-          " * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.",
+          " * The window must be minimized, because the Spoon looks the id up among those windows.",
           " * Reads the current Space and the window state again, because a chooser can stay open across a Space change."
         ],
         "parameters": [
@@ -245,11 +246,11 @@
       {
         "def": "DeminimizeWindow:status() -> table",
         "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `restoring`, `yabai`, `yabaiBusy`, `yabaiLastError`, `listed` and `timers` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.\n * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `restoring`, `yabai`, `yabaiBusy`, `yabaiLastError`, `listed` and `timers` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.\n * `listed` counts the windows in the list last shown, which can be out of date. The next hotkey press builds a new list.",
         "name": "status",
         "notes": [
           " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.",
-          " * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list."
+          " * `listed` counts the windows in the list last shown, which can be out of date. The next hotkey press builds a new list."
         ],
         "parameters": [
           " * None",
@@ -1025,14 +1026,15 @@
       {
         "def": "DeminimizeWindow:collect(done) -> self",
         "desc": "Builds the list of restorable windows and hands it to a callback.",
-        "doc": "Builds the list of restorable windows and hands it to a callback.\n\nParameters:\n * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.\n * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.",
+        "doc": "Builds the list of restorable windows and hands it to a callback.\n\nParameters:\n * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * Stores nothing. An open chooser or menu keeps the list it shows.\n * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.\n * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.",
         "name": "collect",
         "notes": [
+          " * Stores nothing. An open chooser or menu keeps the list it shows.",
           " * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.",
           " * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence."
         ],
         "parameters": [
-          " * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read",
+          " * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported",
           ""
         ],
         "returns": [
@@ -1141,10 +1143,10 @@
       {
         "def": "DeminimizeWindow:restoreById(winId) -> self",
         "desc": "Restores one minimized window by its window id, onto the current Space.",
-        "doc": "Restores one minimized window by its window id, onto the current Space.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `DeminimizeWindow:collect()`\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.\n * Reads the current Space and the window state again, because a chooser can stay open across a Space change.",
+        "doc": "Restores one minimized window by its window id, onto the current Space.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `DeminimizeWindow:collect()`\n\nReturns:\n * The DeminimizeWindow object\n\nNotes:\n * The window must be minimized, because the Spoon looks the id up among those windows.\n * Reads the current Space and the window state again, because a chooser can stay open across a Space change.",
         "name": "restoreById",
         "notes": [
-          " * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.",
+          " * The window must be minimized, because the Spoon looks the id up among those windows.",
           " * Reads the current Space and the window state again, because a chooser can stay open across a Space change."
         ],
         "parameters": [
@@ -1213,11 +1215,11 @@
       {
         "def": "DeminimizeWindow:status() -> table",
         "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `restoring`, `yabai`, `yabaiBusy`, `yabaiLastError`, `listed` and `timers` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.\n * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `restoring`, `yabai`, `yabaiBusy`, `yabaiLastError`, `listed` and `timers` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.\n * `listed` counts the windows in the list last shown, which can be out of date. The next hotkey press builds a new list.",
         "name": "status",
         "notes": [
           " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.",
-          " * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list."
+          " * `listed` counts the windows in the list last shown, which can be out of date. The next hotkey press builds a new list."
         ],
         "parameters": [
           " * None",

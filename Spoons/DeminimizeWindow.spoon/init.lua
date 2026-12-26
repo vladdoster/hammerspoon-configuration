@@ -546,12 +546,13 @@ end
 --- Builds the list of restorable windows and hands it to a callback.
 ---
 --- Parameters:
----  * done - A function called as `done(items, space, err)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read
+---  * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported
 ---
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
 --- Notes:
+---  * Stores nothing. An open chooser or menu keeps the list it shows.
 ---  * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.
 ---  * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.
 function obj:collect(done)
@@ -630,8 +631,7 @@ function obj:collect(done)
       end
 
       table.sort(items, byAppThenTitle)
-      self.byId = byId
-      done(items, space, nil)
+      done(items, space, nil, byId)
     end
 
     if not self:yabaiBinary() then return merge(nil) end
@@ -1054,10 +1054,17 @@ end
 ---  * The DeminimizeWindow object
 ---
 --- Notes:
----  * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.
+---  * The window must be minimized, because the Spoon looks the id up among those windows.
 ---  * Reads the current Space and the window state again, because a chooser can stay open across a Space change.
-function obj:restoreById(winId)
+function obj:restoreById(winId, collected)
   local slot = self.byId[winId]
+  if not slot and not collected then
+    -- A script can pass an id that no list on show contains
+    return self:collect(function(_, _, _, byId)
+      self.byId = byId or self.byId
+      self:restoreById(winId, true)
+    end)
+  end
   if not slot then
     self.logger.wf("window %s is not in the current list", tostring(winId))
     hs.alert.show("DeminimizeWindow: that window is no longer available", self.alertDuration)
@@ -1160,7 +1167,7 @@ function obj:restore()
 
   self.listGen = self.listGen + 1
   local gen = self.listGen
-  self:collect(function(items, _, err)
+  self:collect(function(items, _, err, byId)
     if gen ~= self.listGen then return end
     if err then
       self.logger.wf("could not build the window list: %s", tostring(err))
@@ -1168,6 +1175,7 @@ function obj:restore()
       return
     end
 
+    self.byId = byId
     if #items == 0 then return hs.alert.show("No minimized windows", self.alertDuration) end
     if #items == 1 and self.skipChooserForSingle then return self:restoreById(items[1].winId) end
 
@@ -1196,13 +1204,14 @@ end
 function obj:show()
   self.listGen = self.listGen + 1
   local gen = self.listGen
-  self:collect(function(items, _, err)
+  self:collect(function(items, _, err, byId)
     if gen ~= self.listGen then return end
     if err then
       hs.alert.show("DeminimizeWindow: " .. tostring(err), self.alertDuration + 1)
       return
     end
 
+    self.byId = byId
     local chooser = self:ensureChooser()
     if #items == 0 then
       -- No winId, so picking the row only closes the chooser
@@ -1269,8 +1278,11 @@ function obj:refreshMenu()
   if not self.menubarItem then return self end
   self.menuGen = self.menuGen + 1
   local gen = self.menuGen
-  self:collect(function(items)
-    if items and gen == self.menuGen then self.lastMenuItems = items end
+  self:collect(function(items, _, _, byId)
+    if not items or gen ~= self.menuGen then return end
+    self.lastMenuItems = items
+    -- The chooser on screen still needs the list it was built from
+    if not (self.chooser and self.chooser:isVisible()) then self.byId = byId end
   end)
   return self
 end
@@ -1471,7 +1483,7 @@ end
 ---
 --- Notes:
 ---  * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.
----  * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list.
+---  * `listed` counts the windows in the list last shown, which can be out of date. The next hotkey press builds a new list.
 function obj:status()
   local busy = 0
   for job in pairs(self.yabaiTasks) do
@@ -1553,7 +1565,7 @@ function obj:diagnose(done)
       say("Current Space:          UNKNOWN (%s)", tostring(err))
     end
 
-    self:collect(function(items, _, collectErr)
+    self:collect(function(items, _, collectErr, byId)
       say("")
       say("Sources:")
       say("  hs.window.minimizedWindows   %4d window(s)", axN)
@@ -1564,7 +1576,7 @@ function obj:diagnose(done)
         -- A service that is down looks like one not yet asked, and the fixes differ
         say("  yabai                        NOT ANSWERING (%s) - try `yabai --start-service`", self.yabaiLastError)
       else
-        say("  yabai                        answering; %d window(s) in the merged list", countKeys(self.byId))
+        say("  yabai                        answering; %d window(s) in the merged list", countKeys(byId or {}))
       end
 
       say("")
@@ -1576,7 +1588,7 @@ function obj:diagnose(done)
       items = items or {}
       say("Restorable: %d window(s)", #items)
       for _, item in ipairs(items) do
-        local slot = self.byId[item.winId] or {}
+        local slot = byId[item.winId]
         local tags = {}
         if axSet[item.winId] then tags[#tags + 1] = "ax" end
         if slot.record then tags[#tags + 1] = "yabai" end
