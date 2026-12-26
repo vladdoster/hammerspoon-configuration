@@ -5,7 +5,8 @@
 ---
 --- macOS gives no public API for one app to change another app's window level, so
 --- "always on top" is emulated: whenever something else comes forward, the pinned window is
---- re-raised. Size and position are held by snapshotting the frame and restoring it.
+--- re-raised, unless a window of the same app has the keyboard: a raise would take the keystrokes.
+--- Size and position are held by snapshotting the frame and restoring it.
 ---
 --- Where an app offers its own "always on top" menu item, that is used instead: it is
 --- implemented in-process, where macOS does allow it. See `PinnedWindows.floatHints`.
@@ -86,9 +87,8 @@ obj.maxWindowsPerApp = 20
 
 --- PinnedWindows.floatHints
 --- Variable
---- Lower-case substrings matched against menu item titles when hunting for an app's own "always on top" toggle.
+--- Lower-case menu item titles that count as an app's own "always on top" toggle. The whole title has to match.
 ---
---- Ordered most specific first, so "Always on Top" wins over a bare "on top" match.
 --- Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > "Bring All to Front": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.
 --- Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, "pin window")`.
 obj.floatHints = {
@@ -99,7 +99,6 @@ obj.floatHints = {
   "always in front",
   "float above",
   "always visible",
-  "on top",
 }
 
 -- Internal state
@@ -137,6 +136,12 @@ local AX = hs.uielement.watcher
 -- Plain table, so comparisons never depend on hs.geometry's metatable behaviour
 local function rectOf(f)
   return { x = f.x, y = f.y, w = f.w, h = f.h }
+end
+
+-- nil when the accessibility read fails, which win:frame() reports as 0,0,0,0
+local function readFrame(win)
+  local ok, f = pcall(win.frame, win)
+  if ok and f and f.w > 0 and f.h > 0 then return rectOf(f) end
 end
 
 local function framesEqual(a, b, tol)
@@ -262,7 +267,13 @@ function obj:isOnCurrentSpace(win)
   end
   local okCur, current = pcall(hs.spaces.focusedSpace)
   if not okCur or not current then return true end
-  return hs.fnutils.contains(spaces, current)
+  if hs.fnutils.contains(spaces, current) then return true end
+  -- focusedSpace() is the Space of the display in use, and every other display shows one too
+  local okAll, active = pcall(hs.spaces.activeSpaces)
+  for _, id in pairs(okAll and active or {}) do
+    if hs.fnutils.contains(spaces, id) then return true end
+  end
+  return false
 end
 
 -- A pinned window is only worth acting on when it is actually on screen here and now
@@ -298,10 +309,12 @@ function obj:maybeRaise(entry)
   local win = resolve(entry)
   if not win then return self:unpin(entry.id, "window went away") end
   if not self:isActionable(entry, win) then return end
+  -- becomeMain() and raise() both make the window key in its app, so over a sibling in use they take the keystrokes
+  local focused = hs.window.focusedWindow()
+  if focused and focused:id() ~= entry.id and focused:pid() == win:pid() then return end
 
   entry.lastRaise = now
   self.stats.raiseCalls = self.stats.raiseCalls + 1
-  -- becomeMain makes the raise stick; raise() never focus(), so keystrokes stay put
   pcall(win.becomeMain, win)
   pcall(win.raise, win)
 end
@@ -333,8 +346,8 @@ function obj:restoreFrame(entry)
   if not win then return self:unpin(entry.id, "window went away") end
 
   if not (entry.lockPos or entry.lockSize) then
-    local okF, f = pcall(win.frame, win)
-    if okF and f then syncUnlocked(entry, rectOf(f)) end
+    local cur = readFrame(win)
+    if cur then syncUnlocked(entry, cur) end
     return
   end
 
@@ -343,9 +356,8 @@ function obj:restoreFrame(entry)
   if now < entry.suppressUntil then return end
   if not self:isActionable(entry, win) then return end
 
-  local okF, f = pcall(win.frame, win)
-  if not okF or not f then return end
-  local cur = rectOf(f)
+  local cur = readFrame(win)
+  if not cur then return end
   local target = targetFrame(entry, cur)
 
   -- Guard 2, the loop terminator: the AX echo re-enters and finds the frame already correct. Observed state, never a flag, which the echo would outlive
@@ -367,12 +379,12 @@ function obj:restoreFrame(entry)
   -- The gap between CONSECUTIVE failures, never a deadline for the streak: polling every pollInterval, any streak reaching failLimit outlasts failWindow and would disarm Guard 3
   if entry.attempts > 0 and (now - entry.lastAttempt) > self.failWindow then entry.attempts = 0 end
   entry.lastAttempt = now
-  entry.attempts = entry.attempts + 1
+  -- A drag fights every restore, which is not the window refusing the frame
+  if not next(hs.mouse.getButtons()) then entry.attempts = entry.attempts + 1 end
 
   -- Guard 3: Terminal snaps to a character grid and dialogs refuse outright, so adopt reality
   if entry.attempts >= self.failLimit then
-    local okNow, actual = pcall(win.frame, win)
-    if okNow and actual then entry.frame = rectOf(actual) end
+    entry.frame = readFrame(win) or entry.frame
     entry.attempts = 0
     if not entry.resisted then
       entry.resisted = true
@@ -478,8 +490,10 @@ function obj:startEnforcement()
   if self.focusFilter then self.focusFilter:resume() end
   if not self.pollTimer then
     self.pollTimer = hs.timer.doEvery(self.pollInterval, function()
-      self:enforceAll()
-      -- The title depends on nothing the poll changes, and every real transition updates it; accessibility permission is the one input that changes with no event of its own
+      -- pcall: a throw stops a timer for good, and hs.alert throws while no display is active
+      local ok, err = pcall(self.enforceAll, self)
+      if not ok then self:warnOnce("poll", "enforcement failed: %s", tostring(err)) end
+      -- The title depends on nothing the poll changes, and every real transition updates it; accessibility permission changes behind our back, and its one global callback is not ours to claim
       local trusted = hs.accessibilityState()
       if trusted ~= self.lastAccessibilityState then
         self.lastAccessibilityState = trusted
@@ -506,7 +520,7 @@ end
 -- Emulated raising cannot cross apps, since AXRaise only reorders within one; an app's own in-process "always on top" is a real fix, and it maintains the level from then on
 function obj:findFloatMenuItem(app, callback)
   if not app then return callback(nil) end
-  -- Callback form: the blocking one takes a noticeable moment on apps with large menus
+  -- Callback form: it only defers the walk, which still blocks the main thread for a moment on apps with large menus
   app:getMenuItems(function(menus)
     if not menus then return callback(nil) end
     local best
@@ -517,7 +531,7 @@ function obj:findFloatMenuItem(app, callback)
       if item.AXChildren then return end
       local lower = title:lower()
       for rank, hint in ipairs(self.floatHints) do
-        if lower:find(hint, 1, true) then
+        if lower == hint then
           if not best or rank < best.rank then
             local mark = item.AXMenuItemMarkChar
             best = {
@@ -535,57 +549,75 @@ function obj:findFloatMenuItem(app, callback)
   end)
 end
 
--- selectMenuItem often works without frontmost, so try that first. Nothing is returned: the fallback is asynchronous, so there is nothing truthful to report yet
-function obj:clickMenuItem(app, path)
-  if app:selectMenuItem(path) then return end
+-- Menu state and window commands belong to the key window of the active app, so fn(app) runs once the window is that; the focus then goes back
+-- The app is made active before its menu is first read: AppKit disables window commands in a background app and keeps that answer for a second
+function obj:withKeyWindow(win, fn)
+  local app = win:application()
+  if not app then return end
+  if app:isFrontmost() then
+    win:becomeMain()
+    return fn(app)
+  end
   local previous = hs.window.focusedWindow()
-  app:activate()
-  hs.timer.doAfter(0.15, function()
-    if not app:selectMenuItem(path) then self.logger.wf("could not select menu item %s", table.concat(path, " > ")) end
-    if previous and previous:application() and previous:application():pid() ~= app:pid() then
-      hs.timer.doAfter(0.15, function()
-        pcall(previous.focus, previous)
-      end)
-    end
+  win:focus()
+  -- Held by its own callback: a timer that nothing references can be collected before it fires
+  local wait
+  wait = hs.timer.doAfter(0.15, function()
+    fn(app)
+    wait = hs.timer.doAfter(0.15, function()
+      wait = nil
+      if previous then pcall(previous.focus, previous) end
+    end)
   end)
 end
 
 function obj:enableNativeFloat(entry)
   local win = resolve(entry)
-  local app = win and win:application()
-  if not app then return end
-  self:findFloatMenuItem(app, function(found)
-    if not self.pinned[entry.id] then return end -- unpinned while we were searching
-    if not found then
-      entry.nativeFloat = false
-      self.logger.f("%s has no native always-on-top menu item", entry.appName)
+  if not win then return end
+  self:withKeyWindow(win, function(app)
+    self:findFloatMenuItem(app, function(found)
+      if not self.pinned[entry.id] then return end -- unpinned while we were searching
+      if not found then
+        entry.nativeFloat = false
+        self.logger.f("%s has no native always-on-top menu item", entry.appName)
+        self:updateMenubarTitle()
+        return
+      end
+      -- `on` is the item's state, `enabledByUs` decides whether unpinning undoes it; folded into one field, toggling from the menu would flip ownership too
+      entry.nativeFloat = { path = found.path, title = found.title, on = true }
+      if found.ticked then
+        -- Already on before we touched it; leave it alone when unpinning
+        entry.nativeFloat.enabledByUs = false
+        self.logger.f("%s already floating via '%s'", entry.appName, found.title)
+      else
+        entry.nativeFloat.enabledByUs = true
+        entry.nativeFloat.clickedAt = hs.timer.secondsSinceEpoch()
+        if not app:selectMenuItem(found.path) then
+          entry.nativeFloat = false
+          self.logger.wf("could not select menu item %s", table.concat(found.path, " > "))
+          return self:updateMenubarTitle()
+        end
+        self.logger.f("%s: enabled native float via '%s'", entry.appName, table.concat(found.path, " > "))
+        hs.alert.show(entry.appName .. ': using its own "' .. found.title .. '"', 2)
+      end
       self:updateMenubarTitle()
-      return
-    end
-    -- `on` is the item's state, `enabledByUs` decides whether unpinning undoes it; folded into one field, toggling from the menu would flip ownership too
-    entry.nativeFloat = { path = found.path, title = found.title, on = true }
-    if found.ticked then
-      -- Already on before we touched it; leave it alone when unpinning
-      entry.nativeFloat.enabledByUs = false
-      self.logger.f("%s already floating via '%s'", entry.appName, found.title)
-    else
-      entry.nativeFloat.enabledByUs = true
-      self:clickMenuItem(app, found.path)
-      self.logger.f("%s: enabled native float via '%s'", entry.appName, table.concat(found.path, " > "))
-      hs.alert.show(entry.appName .. ': using its own "' .. found.title .. '"', 2)
-    end
-    self:updateMenubarTitle()
+    end)
   end)
 end
 
 function obj:disableNativeFloat(entry)
   local nf = entry.nativeFloat
-  -- Only our own doing, and only if still done: the user may have switched it back off
   if type(nf) ~= "table" or not nf.enabledByUs or not nf.on then return end
   local win = resolve(entry)
-  local app = win and win:application()
-  if not app then return end
-  self:clickMenuItem(app, nf.path)
+  -- Focusing a minimized window would pull it out of the Dock
+  if not win or not self:isActionable(entry, win) then return end
+  self:withKeyWindow(win, function(app)
+    -- Only our own doing, and only if still done: the user may have switched it back off
+    local item = app:findMenuItem(nf.path)
+    -- AppKit keeps a menu's state for about a second, so a tick read that soon after our own click is still the old one
+    local justClicked = hs.timer.secondsSinceEpoch() - (nf.clickedAt or 0) < 1.5
+    if item and (item.ticked or justClicked) then app:selectMenuItem(nf.path) end
+  end)
   self.logger.f("%s: turned native float back off", entry.appName)
 end
 
@@ -594,7 +626,7 @@ end
 function obj:pin(win)
   if not win then return end
   local id = win:id()
-  if not id then
+  if id == 0 then
     hs.alert.show("That window has no id and cannot be pinned")
     return
   end
@@ -669,20 +701,12 @@ function obj:togglePin(win)
   end
 end
 
--- Re-snapshot: the escape hatch for repositioning a pinned window without unpinning it
-function obj:resnapshot(entry)
-  local win = resolve(entry)
-  if not win then return end
-  entry.frame = rectOf(win:frame())
-  entry.attempts = 0
-  entry.resisted = false
-  hs.alert.show("Saved new position and size", 1)
-end
-
--- elementDestroyed usually reports these, but a force-quit app can die without delivering it
+-- elementDestroyed usually reports these, but an app too busy to register the watcher never delivers it
+-- win:id() is cached and so outlives the window, but the window server lists no Space for a visible window that is gone
 function obj:pruneStale()
   for id, entry in pairs(self.pinned) do
-    if not resolve(entry) then self:unpin(id, "vanished") end
+    local ok, spaces = pcall(hs.spaces.windowSpaces, id)
+    if ok and type(spaces) == "table" and not next(spaces) and entry.win:isVisible() then self:unpin(id, "vanished") end
   end
 end
 
@@ -744,11 +768,12 @@ function obj:pinSubmenu(entry)
       checked = entry.nativeFloat.on,
       fn = function()
         local win = resolve(entry)
-        local app = win and win:application()
-        if app then
-          self:clickMenuItem(app, entry.nativeFloat.path)
-          entry.nativeFloat.on = not entry.nativeFloat.on
-        end
+        if not win then return end
+        self:withKeyWindow(win, function(app)
+          app:selectMenuItem(entry.nativeFloat.path)
+        end)
+        entry.nativeFloat.on = not entry.nativeFloat.on
+        entry.nativeFloat.clickedAt = hs.timer.secondsSinceEpoch()
       end,
     }
   elseif entry.nativeFloat == false then
@@ -768,7 +793,6 @@ function obj:pinSubmenu(entry)
         hs.alert.show("Unpinned: " .. truncate(entry.appName, self.titleMax), 1)
       end,
     },
-    -- The one place focus() is used: an explicit, direct user action
     {
       title = "Bring to Front & Focus",
       fn = function()
@@ -791,7 +815,7 @@ function obj:pinSubmenu(entry)
       checked = entry.lockSize,
       fn = function()
         entry.lockSize = not entry.lockSize
-        entry.attempts, entry.resisted = 0, false
+        entry.attempts, entry.resisted, entry.home = 0, false, nil
         self:restoreFrame(entry)
       end,
     },
@@ -800,15 +824,8 @@ function obj:pinSubmenu(entry)
       checked = entry.lockPos,
       fn = function()
         entry.lockPos = not entry.lockPos
-        entry.attempts, entry.resisted = 0, false
+        entry.attempts, entry.resisted, entry.home = 0, false, nil
         self:restoreFrame(entry)
-      end,
-    },
-    { title = "-" },
-    {
-      title = "Update Saved Position & Size",
-      fn = function()
-        self:resnapshot(entry)
       end,
     },
   }
@@ -816,6 +833,7 @@ end
 
 function obj:buildMenu(mods)
   self:pruneStale()
+  self:updateMenubarTitle()
   local menu = {}
 
   local front = hs.window.frontmostWindow()
@@ -921,13 +939,24 @@ end
 -- System watchers
 
 -- Never strand a pinned window off-screen: invisible AND immovable is the worst failure here
+-- entry.home keeps the frame from before a display went away, so the window returns when the display does
 function obj:refitToScreen(entry)
   local win = resolve(entry)
   if not win then return end
   local screen = win:screen()
   if not screen then return end
-  entry.frame = rectOf(hs.geometry(entry.frame):fit(screen:frame()))
   entry.attempts = 0
+
+  local home = entry.home or entry.frame
+  local rect = hs.geometry(home)
+  for _, s in ipairs(hs.screen.allScreens()) do
+    -- A quarter on screen is enough to see and reach, and a Dock change must not move a window that hangs off an edge
+    if rect:intersect(s:frame()).area > rect.area / 4 then
+      entry.frame, entry.home = home, nil
+      return
+    end
+  end
+  entry.home, entry.frame = home, rectOf(rect:fit(screen:frame()))
 end
 
 function obj:onScreensChanged()
@@ -1032,9 +1061,13 @@ function obj:runDiagnose()
       local zAfter = zIndexOf(entry.id, after)
       say("  z-order after raise:  %s of %d", tostring(zAfter), #after)
 
-      if zAfter == 1 then
+      if not zBefore then
+        say("  >>> NOT ON SCREEN: minimized, hidden or on another Space, so there is nothing to measure.")
+      elseif zBefore == 1 then
+        say("  >>> ALREADY ON TOP: cover it with another window, then run this again.")
+      elseif zAfter == 1 then
         say("  >>> RAISE WORKS. On-top is achievable; the bug is in my logic.")
-      elseif zBefore and zAfter and zAfter < zBefore then
+      elseif zAfter and zAfter < zBefore then
         say("  >>> PARTIAL: climbed %d -> %d but not to the front.", zBefore, zAfter)
         say("      Consistent with AXRaise only reordering within its own app.")
       else
@@ -1258,11 +1291,14 @@ end
 function obj:diagnose(delay)
   delay = tonumber(delay) or 0
   if delay <= 0 then return self:runDiagnose() end
-  hs.alert.show(("Diagnosing in %ds - click the app that covers your pinned window"):format(delay), delay)
-  hs.timer.doAfter(delay, function()
+  hs.alert.show(("Diagnosing in %gs - click the app that covers your pinned window"):format(delay), delay)
+  -- Held by its own callback: a timer that nothing references can be collected before it fires
+  local wait
+  wait = hs.timer.doAfter(delay, function()
+    wait = nil
     self:runDiagnose()
   end)
-  return string.format("measuring in %ds; results will print to this console", delay)
+  return string.format("measuring in %gs; results will print to this console", delay)
 end
 
 --- PinnedWindows:resetStats() -> self

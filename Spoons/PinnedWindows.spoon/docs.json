@@ -378,17 +378,16 @@
       },
       {
         "def": "PinnedWindows.floatHints",
-        "desc": "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.",
-        "doc": "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.\n\nOrdered most specific first, so \"Always on Top\" wins over a bare \"on top\" match.\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
+        "desc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
+        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
         "name": "floatHints",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.floatHints",
         "stripped_doc": [
-          "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.",
+          "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
           "",
-          "Ordered most specific first, so \"Always on Top\" wins over a bare \"on top\" match.",
           "Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.",
           "Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`."
         ],
@@ -396,7 +395,7 @@
       }
     ],
     "desc": "A menubar item for pinning windows: always on top, locked size, locked position.",
-    "doc": "A menubar item for pinning windows: always on top, locked size, locked position.\n\nmacOS gives no public API for one app to change another app's window level, so\n\"always on top\" is emulated: whenever something else comes forward, the pinned window is\nre-raised. Size and position are held by snapshotting the frame and restoring it.\n\nWhere an app offers its own \"always on top\" menu item, that is used instead: it is\nimplemented in-process, where macOS does allow it. See `PinnedWindows.floatHints`.",
+    "doc": "A menubar item for pinning windows: always on top, locked size, locked position.\n\nmacOS gives no public API for one app to change another app's window level, so\n\"always on top\" is emulated: whenever something else comes forward, the pinned window is\nre-raised, unless a window of the same app has the keyboard: a raise would take the keystrokes.\nSize and position are held by snapshotting the frame and restoring it.\n\nWhere an app offers its own \"always on top\" menu item, that is used instead: it is\nimplemented in-process, where macOS does allow it. See `PinnedWindows.floatHints`.",
     "items": [
       {
         "def": "PinnedWindows.failLimit",
@@ -430,17 +429,16 @@
       },
       {
         "def": "PinnedWindows.floatHints",
-        "desc": "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.",
-        "doc": "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.\n\nOrdered most specific first, so \"Always on Top\" wins over a bare \"on top\" match.\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
+        "desc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
+        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
         "name": "floatHints",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.floatHints",
         "stripped_doc": [
-          "Lower-case substrings matched against menu item titles when hunting for an app's own \"always on top\" toggle.",
+          "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
           "",
-          "Ordered most specific first, so \"Always on Top\" wins over a bare \"on top\" match.",
           "Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.",
           "Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`."
         ],
