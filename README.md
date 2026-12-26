@@ -160,7 +160,7 @@ installed. Without it, each one loses something different:
 
 | Spoon              | Without yabai                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SummonWindow`     | Tries to drag the window across with the mouse pointer. On macOS 27.4 the window stays behind, so summoning fails                          |
+| `SummonWindow`     | Cannot move the window, but offers to take you to it. `init.lua` turns off a mouse drag that fails on macOS 27.4                           |
 | `DeminimizeWindow` | Cannot place the window on your current Space. It reappears where it was minimized                                                         |
 | `Yabai`            | Loses Reorder Space, Send Space to Display and, since macOS 15, Move Window to Space. The rest goes through Mission Control or `hs.window` |
 
@@ -211,25 +211,19 @@ it:
 | ---------- | ----------------------------------------------------------------------- |
 | `init.lua` | The entire wiring: global settings, then one `use` call per Spoon       |
 | `Spoons/`  | Nine first-party Spoons as source, plus a vendored `SpoonInstall.spoon` |
-| `ext/`     | Two live modules and four dormant ones, see below                       |
-| `Makefile` | Formatting, docs generation and a destructive `clean`                   |
+| `ext/`     | The hyper modifiers and the Console style                               |
+| `tests/`   | Tests that run in plain Lua, and the script behind `make doctor`        |
+| `Makefile` | Formatting, checks, docs generation and a destructive `clean`           |
 
 Each Spoon carries a generated `docs.json`, registered with `hs.doc` at load. Together they document about 110 settings.
 Use them as the reference for [Customising](#customising).
 
 `Spoons/SpoonInstall.spoon` is third-party, vendored from upstream. Leave it and its `docs.json` as shipped.
 
-| File in `ext/`    | Purpose                                                        | Loaded |
-| ----------------- | -------------------------------------------------------------- | ------ |
-| `keybind.lua`     | The hyper modifiers and a bind helper                          | yes    |
-| `console.lua`     | Console colours, font, log format and toggle key               | yes    |
-| `dockTime.lua`    | A clock on the Dock tile                                       | no     |
-| `infoDisplay.lua` | Dots that show your Spaces                                     | no     |
-| `sysStats.lua`    | A floating CPU, RAM and battery display                        | no     |
-| `spoons.lua`      | A loader that installs third-party Spoons through SpoonInstall | no     |
+`ext/keybind.lua` holds the hyper modifiers and a bind helper. `ext/console.lua` sets the Console colours, font, log
+format and toggle key.
 
 The Console uses [Server Mono](https://servermono.com) when it is installed, and keeps its stock font otherwise.
-Requiring `dockTime`, `infoDisplay` or `spoons` starts them at once. `sysStats` waits until you call `show()`.
 
 ## Customising
 
@@ -243,7 +237,7 @@ use("FocusBorder", {
 
 The same table takes `disable = true` to switch a Spoon off without deleting its line, and `loglevel = "debug"` to raise
 one Spoon's verbosity. Errors and log output appear in the Hammerspoon Console, and most Spoons also show an on-screen
-alert when an action fails. There is no test suite and nothing runs on push.
+alert when an action fails. `make test` runs the tests, and every pull request runs them too.
 
 ## Adding a Spoon
 
@@ -268,6 +262,8 @@ Then run `make docs` to generate its `docs.json`.
   with `hs -c 'spoon.FocusBorder:stop()'` or bind `toggle` in `init.lua`.
 - **The two `ignoreAlways` lines in `init.lua` must stay above the `use` calls.** They are read while `hs.window.filter`
   registers running applications, which happens the first time a Spoon activates a filter.
+- **Hammerspoon has no Dock icon.** macOS keeps the windows of an app with a Dock icon out of fullscreen Spaces, so
+  `init.lua` hides it. Open the settings and the Console from the menubar icon.
 - **Hotkeys are global and always on.** There is no per-app setting, so each chord overrides the focused app's own
   shortcut for as long as Hammerspoon runs. The single keys of the Yabai modal are bound only while the modal is up.
 - **`init.lua` sets `hs.window.animationDuration = 0.1` globally**, which is half Hammerspoon's default and applies to
@@ -282,11 +278,14 @@ Run from the repository root; the Makefile uses zsh and relative paths.
 | TARGET     | DESCRIPTION                                                        |
 | ---------- | ------------------------------------------------------------------ |
 | clean      | Delete every `Spoons/*.spoon` not in `KEEP_SPOONS`. Destructive    |
+| check      | Check Lua syntax and formatting without changing a file            |
+| doctor     | Check the macOS features the Spoons rely on, after an update       |
 | docs       | Regenerate first-party `docs.json`. Needs the `hs` CLI and python3 |
 | format     | Run `format-lua` and `format-md`                                   |
 | format-lua | Format all Lua in place via stylua                                 |
 | format-md  | Format every `.md` except `CHANGELOG.md` via mdformat. Needs `uvx` |
 | help       | Display all Makefile targets                                       |
+| test       | Run the tests in plain Lua, without Hammerspoon                    |
 
 `VERSION` and `CHANGELOG.md` are written by the release workflow, which is `workflow_dispatch` only. The release badge
 above therefore reports the last manually dispatched release, not the health of `main`.
