@@ -11,8 +11,7 @@
 --- time-remaining figure current between those reports.
 ---
 --- Each rule in `BatteryMonitor.rules` fires when the charge or the time left crosses its
---- threshold. It can also repeat while the threshold stays crossed. A rule never fires while its
---- threshold is not met.
+--- threshold. It can also repeat while the threshold stays crossed.
 
 local obj = {}
 obj.__index = obj
@@ -99,7 +98,7 @@ local iconDefaults = { __index = obj.iconStyle }
 ---
 --- Each entry is a table with `percentage` and `color`. The first entry whose `percentage` is at or above the current charge wins, so the list must run from the lowest threshold up. An entry with no `percentage` matches anything and is how the list ends.
 ---
---- `color` is an `hs.drawing.color` table. Note that there is no `orange` or `yellow` key: a colour is specified with `red`/`green`/`blue`, `white`, `hue`/`saturation`/`brightness`, `list`+`name` or `hex`, and any component left out defaults to `0`, so `{ orange = 1 }` is opaque black rather than an error.
+--- `color` is an `hs.drawing.color` table, such as `{ red = 1, green = 0.5 }`. Colour names are not keys, so `{ orange = 1 }` gives black, not an error.
 obj.iconLevels = {
   { percentage = 20, color = { red = 1 } },
   { percentage = 50, color = { red = 1, green = 0.6 } },
@@ -808,7 +807,7 @@ end
 ---
 --- Notes:
 ---  * Safe to call more than once.
----  * Any hotkeys bound with `BatteryMonitor:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `BatteryMonitor:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   -- Field NAMES, not handles: ipairs over handles halts at the first nil and skips the rest
   for _, name in ipairs({ "batteryWatcher", "updateTimer" }) do

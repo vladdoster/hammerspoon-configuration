@@ -238,10 +238,10 @@
       {
         "def": "ClipboardHistory:stop() -> self",
         "desc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.",
-        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -316,15 +316,15 @@
       },
       {
         "def": "ClipboardHistory.maxItemSize",
-        "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
+        "desc": "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).",
+        "doc": "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.maxItemSize",
         "stripped_doc": [
-          "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
+          "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).",
           "",
           "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
           "A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`."
@@ -333,15 +333,15 @@
       },
       {
         "def": "ClipboardHistory.maxImageSize",
-        "desc": "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).",
-        "doc": "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).\n\nLarge enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.\nEach image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size.",
+        "desc": "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).",
+        "doc": "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).\n\nLarge enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.\nEach image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size.",
         "name": "maxImageSize",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.maxImageSize",
         "stripped_doc": [
-          "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).",
+          "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).",
           "",
           "Large enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.",
           "Each image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size."
@@ -601,15 +601,15 @@
       },
       {
         "def": "ClipboardHistory.maxImageSize",
-        "desc": "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).",
-        "doc": "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).\n\nLarge enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.\nEach image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size.",
+        "desc": "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).",
+        "doc": "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).\n\nLarge enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.\nEach image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size.",
         "name": "maxImageSize",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.maxImageSize",
         "stripped_doc": [
-          "Bytes; an image copy larger than this is not recorded at all. Defaults to `26214400` (25 MB).",
+          "Largest image copy to record, in bytes. Defaults to `26214400` (25 MB).",
           "",
           "Large enough for an uncompressed full-screen TIFF on a 3024 by 1964 display.",
           "Each image is a file on disk, so the history can hold up to `ClipboardHistory.historySize` images of this size."
@@ -618,15 +618,15 @@
       },
       {
         "def": "ClipboardHistory.maxItemSize",
-        "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
+        "desc": "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).",
+        "doc": "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.maxItemSize",
         "stripped_doc": [
-          "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
+          "Largest text copy to record, in bytes. Defaults to `102400` (100 KB).",
           "",
           "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
           "A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`."
@@ -933,10 +933,10 @@
       {
         "def": "ClipboardHistory:stop() -> self",
         "desc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.",
-        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops watching the pasteboard, flushes the history to disk and removes the menubar item.\n\nParameters:\n * None\n\nReturns:\n * The ClipboardHistory object\n\nNotes:\n * Hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",

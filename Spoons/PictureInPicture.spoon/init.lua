@@ -451,7 +451,7 @@ end
 ---
 --- Notes:
 ---  * Clears the record of browsers that refused Apple Events.
----  * Any hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `PictureInPicture:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   -- Field NAMES, not handles: ipairs over handles halts at the first nil and skips the rest
   for _, name in ipairs({ "appWatcher" }) do

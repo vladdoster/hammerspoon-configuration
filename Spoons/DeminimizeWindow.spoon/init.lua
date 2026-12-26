@@ -101,7 +101,7 @@ obj.allowRevealFirst = true
 --- Variable
 --- Whether to take you back if a restore switched your Space. Defaults to `true`.
 ---
---- This applies only when the window arrived on your Space. Otherwise you stay where you are, because the window can be there.
+--- This applies only when the window arrived on your Space. If the window did not arrive, you stay on the Space you were taken to, because the window may be on it.
 --- Going back works by focusing the window, so it happens even with `DeminimizeWindow.focusAfterRestore` off.
 obj.returnAfterSpaceChange = true
 
@@ -546,12 +546,15 @@ end
 --- Builds the list of restorable windows and hands it to a callback.
 ---
 --- Parameters:
----  * done - A function called as `done(items, space, err, windows)`. `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys, or nil when `err` is set; `space` describes the Space they would be restored to, or nil when that could not be read; `windows` maps each `winId` to what the sources reported
+---  * done - A function called as `done(items, space, err, windows)`
 ---
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
 --- Notes:
+---  * `items` is a sorted list of tables with `winId`, `appName`, `title` and `minimized` keys. It is nil when `err` is set.
+---  * `space` describes the Space the windows would be restored to. It is nil when the Spoon could not read it.
+---  * `windows` maps each `winId` to what the sources reported.
 ---  * Stores nothing. An open chooser or menu keeps the list it shows.
 ---  * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.
 ---  * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.
@@ -1404,7 +1407,7 @@ end
 ---  * The DeminimizeWindow object
 ---
 --- Notes:
----  * Any hotkeys bound with `DeminimizeWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `DeminimizeWindow:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   -- First, before any handle is dropped: a yabai command in flight would otherwise answer into a half-torn-down Spoon and walk the ladder on into a --focus
   self:abortYabai()

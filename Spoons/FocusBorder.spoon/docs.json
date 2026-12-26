@@ -58,10 +58,10 @@
       {
         "def": "FocusBorder:stop() -> self",
         "desc": "Stops the Spoon, removing the border and every watcher and timer it owns.",
-        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Hotkeys bound with `FocusBorder:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `FocusBorder:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -243,7 +243,7 @@
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -252,7 +252,7 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
+          "The colour is fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
@@ -349,15 +349,15 @@
       },
       {
         "def": "FocusBorder.fullTolerance",
-        "desc": "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`.",
-        "doc": "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`.",
+        "desc": "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`.",
+        "doc": "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`.",
         "name": "fullTolerance",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.fullTolerance",
         "stripped_doc": [
-          "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`."
+          "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`."
         ],
         "type": "Variable"
       }
@@ -382,7 +382,7 @@
       {
         "def": "FocusBorder.borderColor",
         "desc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
-        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
+        "doc": "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.\n\nThe colour is fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.",
         "name": "borderColor",
         "notes": [],
         "parameters": [],
@@ -391,7 +391,7 @@
         "stripped_doc": [
           "Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.",
           "",
-          "The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
+          "The colour is fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border."
         ],
         "type": "Variable"
       },
@@ -430,15 +430,15 @@
       },
       {
         "def": "FocusBorder.fullTolerance",
-        "desc": "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`.",
-        "doc": "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`.",
+        "desc": "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`.",
+        "doc": "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`.",
         "name": "fullTolerance",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "FocusBorder.fullTolerance",
         "stripped_doc": [
-          "Points; a window this close to the whole display on every edge counts as fullscreen. Defaults to `2`."
+          "How close to the edges of the display a window must be to count as fullscreen, in points. Defaults to `2`."
         ],
         "type": "Variable"
       },
@@ -677,10 +677,10 @@
       {
         "def": "FocusBorder:stop() -> self",
         "desc": "Stops the Spoon, removing the border and every watcher and timer it owns.",
-        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops the Spoon, removing the border and every watcher and timer it owns.\n\nParameters:\n * None\n\nReturns:\n * The FocusBorder object\n\nNotes:\n * Hotkeys bound with `FocusBorder:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `FocusBorder:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",

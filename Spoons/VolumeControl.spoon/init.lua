@@ -38,7 +38,7 @@ obj.hudDuration = 0.75
 --- Variable
 --- Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.
 ---
---- Between steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.
+--- Between steps, the Spoon counts from the level it last set. This keeps every step the same size, even if the device rounds its volume.
 ---
 --- After this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes.
 obj.resyncAfter = 1

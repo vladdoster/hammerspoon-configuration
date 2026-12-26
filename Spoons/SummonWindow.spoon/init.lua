@@ -105,7 +105,7 @@ obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 --- Variable
 --- Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.
 ---
---- According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.
+--- Since version 7.1.25, yabai needs no scripting addition to move a window, according to its changelog. Older versions need it on macOS 15 or newer. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.
 ---
 --- yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.
 ---
@@ -1113,7 +1113,7 @@ end
 ---  * The SummonWindow object
 ---
 --- Notes:
----  * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+---  * Hotkeys bound with `SummonWindow:bindHotkeys()` stay bound. Delete them separately.
 function obj:stop()
   -- First, before any handle is dropped: a yabai command would answer into a half-torn-down Spoon
   self:abortYabai()
@@ -1632,7 +1632,7 @@ end
 ---
 --- Notes:
 ---  * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.
----  * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.
+---  * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If every window tagged `ax` also has another tag, you can turn off `SummonWindow.deepScan`.
 function obj:diagnose()
   local out = {}
   local function say(fmt, ...)

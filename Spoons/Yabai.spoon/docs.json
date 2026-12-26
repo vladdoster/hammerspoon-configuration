@@ -10,14 +10,16 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - A function called as `done(entries, err)`\n\nReturns:\n * The Yabai object\n\nNotes:\n * `entries` is an array of tables with `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason` keys.\n * When the Spaces could not be read, `entries` is nil and `err` says why.\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
         "name": "listSpaces",
         "notes": [
+          " * `entries` is an array of tables with `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason` keys.",
+          " * When the Spaces could not be read, `entries` is nil and `err` says why.",
           " * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
           " * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`."
         ],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read",
+          " * done - A function called as `done(entries, err)`",
           ""
         ],
         "returns": [
@@ -454,10 +456,10 @@
       {
         "def": "Yabai:stop() -> self",
         "desc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
-        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Hotkeys bound with `Yabai:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `Yabai:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -603,7 +605,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can undo the other verbs by doing them again.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can reverse the other verbs, for example by deleting a Space you created.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -614,7 +616,7 @@
           "",
           "An empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
-          "Only deletion asks first. You can undo the other verbs by doing them again."
+          "Only deletion asks first. You can reverse the other verbs, for example by deleting a Space you created."
         ],
         "type": "Variable"
       },
@@ -714,15 +716,15 @@
       },
       {
         "def": "Yabai.verifyInterval",
-        "desc": "Seconds between those checks. Defaults to `0.15`.",
-        "doc": "Seconds between those checks. Defaults to `0.15`.",
+        "desc": "Seconds between checks that a verb took effect. Defaults to `0.15`.",
+        "doc": "Seconds between checks that a verb took effect. Defaults to `0.15`.",
         "name": "verifyInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyInterval",
         "stripped_doc": [
-          "Seconds between those checks. Defaults to `0.15`."
+          "Seconds between checks that a verb took effect. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
@@ -841,7 +843,7 @@
       {
         "def": "Yabai.confirmWhenWindows",
         "desc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.",
-        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can undo the other verbs by doing them again.",
+        "doc": "Whether to confirm before deleting a Space that still holds managed windows. Defaults to `true`.\n\nAn empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.\n\nOnly deletion asks first. You can reverse the other verbs, for example by deleting a Space you created.",
         "name": "confirmWhenWindows",
         "notes": [],
         "parameters": [],
@@ -852,7 +854,7 @@
           "",
           "An empty Space is deleted without a prompt. Deleting any other Space moves its windows to another Space and closes none of them. Without yabai the wallpaper counts as a window, so the prompt always appears.",
           "",
-          "Only deletion asks first. You can undo the other verbs by doing them again."
+          "Only deletion asks first. You can reverse the other verbs, for example by deleting a Space you created."
         ],
         "type": "Variable"
       },
@@ -1032,15 +1034,15 @@
       },
       {
         "def": "Yabai.verifyInterval",
-        "desc": "Seconds between those checks. Defaults to `0.15`.",
-        "doc": "Seconds between those checks. Defaults to `0.15`.",
+        "desc": "Seconds between checks that a verb took effect. Defaults to `0.15`.",
+        "doc": "Seconds between checks that a verb took effect. Defaults to `0.15`.",
         "name": "verifyInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "Yabai.verifyInterval",
         "stripped_doc": [
-          "Seconds between those checks. Defaults to `0.15`."
+          "Seconds between checks that a verb took effect. Defaults to `0.15`."
         ],
         "type": "Variable"
       },
@@ -1351,14 +1353,16 @@
       {
         "def": "Yabai:listSpaces(done) -> self",
         "desc": "Builds the current Space model and hands it to a callback.",
-        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read\n\nReturns:\n * The Yabai object\n\nNotes:\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
+        "doc": "Builds the current Space model and hands it to a callback.\n\nParameters:\n * done - A function called as `done(entries, err)`\n\nReturns:\n * The Yabai object\n\nNotes:\n * `entries` is an array of tables with `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason` keys.\n * When the Spaces could not be read, `entries` is nil and `err` says why.\n * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.\n * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`.",
         "name": "listSpaces",
         "notes": [
+          " * `entries` is an array of tables with `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason` keys.",
+          " * When the Spaces could not be read, `entries` is nil and `err` says why.",
           " * `index` is the number yabai uses, and counts fullscreen Spaces. `number` is the one Mission Control shows, and is nil for a fullscreen Space.",
           " * Returns before the list is ready, because it waits for yabai. From the Console, pass a function that prints `hs.inspect(entries)`."
         ],
         "parameters": [
-          " * done - Called as `done(entries, err)`. `entries` is an array of tables carrying `id`, `index`, `number`, `label`, `screenName`, `displayIndex`, `managedCount`, `isActive`, `isFullscreen` and `blockedReason`, or nil and a message if the Spaces could not be read",
+          " * done - A function called as `done(entries, err)`",
           ""
         ],
         "returns": [
@@ -1587,10 +1591,10 @@
       {
         "def": "Yabai:stop() -> self",
         "desc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.",
-        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Stops every command in progress, and removes the modal, the panel, the menubar item, the chooser and the Space watcher.\n\nParameters:\n * None\n\nReturns:\n * The Yabai object\n\nNotes:\n * Hotkeys bound with `Yabai:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `Yabai:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `Yabai:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",

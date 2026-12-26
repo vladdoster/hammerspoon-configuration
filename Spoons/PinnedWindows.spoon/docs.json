@@ -59,10 +59,10 @@
       {
         "def": "PinnedWindows:stop() -> self",
         "desc": "Unpins everything and removes the menubar item, every watcher and every timer.",
-        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -269,15 +269,15 @@
       },
       {
         "def": "PinnedWindows.frameTolerance",
-        "desc": "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`.",
-        "doc": "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`.",
+        "desc": "How far a frame can be from its target and still count as correct, in points. Defaults to `2`.",
+        "doc": "How far a frame can be from its target and still count as correct, in points. Defaults to `2`.",
         "name": "frameTolerance",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.frameTolerance",
         "stripped_doc": [
-          "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`."
+          "How far a frame can be from its target and still count as correct, in points. Defaults to `2`."
         ],
         "type": "Variable"
       },
@@ -313,15 +313,15 @@
       },
       {
         "def": "PinnedWindows.failWindow",
-        "desc": "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`.",
-        "doc": "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`.",
+        "desc": "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`.",
+        "doc": "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`.",
         "name": "failWindow",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.failWindow",
         "stripped_doc": [
-          "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`."
+          "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`."
         ],
         "type": "Variable"
       },
@@ -420,15 +420,15 @@
       },
       {
         "def": "PinnedWindows.failWindow",
-        "desc": "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`.",
-        "doc": "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`.",
+        "desc": "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`.",
+        "doc": "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`.",
         "name": "failWindow",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.failWindow",
         "stripped_doc": [
-          "Seconds; failures spread wider apart than this reset the failure streak. Defaults to `2.0`."
+          "Longest gap between two failures of the same streak, in seconds. Defaults to `2.0`."
         ],
         "type": "Variable"
       },
@@ -451,15 +451,15 @@
       },
       {
         "def": "PinnedWindows.frameTolerance",
-        "desc": "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`.",
-        "doc": "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`.",
+        "desc": "How far a frame can be from its target and still count as correct, in points. Defaults to `2`.",
+        "doc": "How far a frame can be from its target and still count as correct, in points. Defaults to `2`.",
         "name": "frameTolerance",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.frameTolerance",
         "stripped_doc": [
-          "Points; a frame closer than this to the target counts as \"already correct\". Defaults to `2`."
+          "How far a frame can be from its target and still count as correct, in points. Defaults to `2`."
         ],
         "type": "Variable"
       },
@@ -731,10 +731,10 @@
       {
         "def": "PinnedWindows:stop() -> self",
         "desc": "Unpins everything and removes the menubar item, every watcher and every timer.",
-        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",

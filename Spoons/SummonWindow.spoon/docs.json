@@ -156,10 +156,10 @@
       {
         "def": "SummonWindow:stop() -> self",
         "desc": "Removes the menubar item, destroys the chooser and drops the window filter.",
-        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Hotkeys bound with `SummonWindow:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `SummonWindow:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
@@ -294,11 +294,11 @@
       {
         "def": "SummonWindow:diagnose() -> string",
         "desc": "Reports which windows each source finds, and why a window is or is not listed.",
-        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.",
+        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If every window tagged `ax` also has another tag, you can turn off `SummonWindow.deepScan`.",
         "name": "diagnose",
         "notes": [
           " * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.",
-          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`."
+          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If every window tagged `ax` also has another tag, you can turn off `SummonWindow.deepScan`."
         ],
         "parameters": [
           " * None",
@@ -512,7 +512,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nAccording to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nSince version 7.1.25, yabai needs no scripting addition to move a window, according to its changelog. Older versions need it on macOS 15 or newer. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -521,7 +521,7 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "Since version 7.1.25, yabai needs no scripting addition to move a window, according to its changelog. Older versions need it on macOS 15 or newer. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
           "",
           "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
           "",
@@ -801,7 +801,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nAccording to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nSince version 7.1.25, yabai needs no scripting addition to move a window, according to its changelog. Older versions need it on macOS 15 or newer. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.\n\nyabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.\n\nIf yabai is missing, the Spoon goes on to the next method and reports no error.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -810,7 +810,7 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
+          "Since version 7.1.25, yabai needs no scripting addition to move a window, according to its changelog. Older versions need it on macOS 15 or newer. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.",
           "",
           "yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.",
           "",
@@ -958,11 +958,11 @@
       {
         "def": "SummonWindow:diagnose() -> string",
         "desc": "Reports which windows each source finds, and why a window is or is not listed.",
-        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.",
+        "doc": "Reports which windows each source finds, and why a window is or is not listed.\n\nParameters:\n * None\n\nReturns:\n * The report text, which is also printed to the Console\n\nNotes:\n * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.\n * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If every window tagged `ax` also has another tag, you can turn off `SummonWindow.deepScan`.",
         "name": "diagnose",
         "notes": [
           " * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.",
-          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`."
+          " * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If every window tagged `ax` also has another tag, you can turn off `SummonWindow.deepScan`."
         ],
         "parameters": [
           " * None",
@@ -1122,10 +1122,10 @@
       {
         "def": "SummonWindow:stop() -> self",
         "desc": "Removes the menubar item, destroys the chooser and drops the window filter.",
-        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Removes the menubar item, destroys the chooser and drops the window filter.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Hotkeys bound with `SummonWindow:bindHotkeys()` stay bound. Delete them separately.",
         "name": "stop",
         "notes": [
-          " * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          " * Hotkeys bound with `SummonWindow:bindHotkeys()` stay bound. Delete them separately."
         ],
         "parameters": [
           " * None",
