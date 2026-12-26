@@ -26,6 +26,8 @@ local drawDots = function()
   local focusedSpace = spaces.focusedSpace()
   local activeSpaces = spaces.activeSpaces()
   local allSpaces = spaces.allSpaces()
+  -- Both are nil while a display is being added or removed; the next event redraws
+  if not (activeSpaces and allSpaces) then return end
   clearDots()
 
   for _, display in ipairs(screen.allScreens()) do
@@ -33,7 +35,8 @@ local drawDots = function()
     local displayUUID = display:getUUID()
     local displaySpaces = allSpaces[displayUUID]
 
-    if displaySpaces then -- (NEED TO CONFIRM) when screens don't have separate spaces, it won't appear in the layout
+    -- A display that was just unplugged has no UUID and no entry
+    if displaySpaces then
       local dotCanvas = canvas
         .new({
           x = displayFrame.x + (displayFrame.w - (module.radius * 2 + (#displaySpaces - 1) * module.distance)) / 2,
@@ -67,7 +70,6 @@ local drawDots = function()
 end
 
 module.start = function()
-  spaces.MCwaitTime = 0.1
   if not cache.running then
     cache.running = true
     cache.watchers.spaces = spaces.watcher.new(drawDots):start()

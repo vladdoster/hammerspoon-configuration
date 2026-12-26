@@ -8,11 +8,12 @@ local module = {}
 
 local tileSize = dockicon.tileSize()
 local _canvas = canvas.new({ x = 0, y = 0, h = tileSize.h, w = tileSize.w })
-_canvas[#_canvas + 1] = { id = "time", type = "text", text = "", textAlignment = "center" }
+-- 24 fits "Wednesday" on the tile; the default 27 does not
+_canvas[#_canvas + 1] = { id = "time", type = "text", text = "", textAlignment = "center", textSize = 24 }
 
 local _timer = timer.doEvery(1, function()
   local output = os.date(timeString)
-  local minSize = _canvas:minimumTextSize(output)
+  local minSize = _canvas:minimumTextSize(1, output)
   _canvas["time"].frame =
     { x = (tileSize.w - minSize.w) / 2, y = (tileSize.h - minSize.h) / 2, w = minSize.w, h = minSize.h }
   _canvas["time"].text = output
@@ -29,11 +30,8 @@ module.start = function()
 end
 
 module.stop = function()
-  local _view = dockicon.tileCanvas()
-  if _view == _canvas then
-    dockicon.tileCanvas(nil)
-    _timer:stop()
-  end
+  _timer:stop()
+  if dockicon.tileCanvas() == _canvas then dockicon.tileCanvas(nil) end
   return module
 end
 
