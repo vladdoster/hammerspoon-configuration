@@ -55,7 +55,7 @@ obj.voice = "Zarvox"
 --- Variable
 --- Display brightness, 0-100, applied whenever the power source changes. Defaults to `100`.
 ---
---- Set to `nil` to leave brightness alone.
+--- Set to `false` to leave brightness alone.
 obj.brightnessOnPowerChange = 100
 
 --- BatteryMonitor.iconStyle
@@ -63,6 +63,7 @@ obj.brightnessOnPowerChange = 100
 --- Geometry, colours and font of the drawn menubar battery. Sizes are in points.
 ---
 --- Baked into the canvas at build time. Change it before `BatteryMonitor:start()`, or call `BatteryMonitor:rebuild()` afterwards.
+--- Keys left out keep their defaults.
 ---
 --- The defaults come from captures of the macOS 27 battery beside this one, at four pixels to the point. The captures show a solid 23x12 body and a 1.5pt tip one point clear of it. The percentage is centred inside the body, and while the battery charges, a bolt follows the digits. So the icon has the same width whether the battery charges or not, as the system icon does.
 ---
@@ -91,6 +92,9 @@ obj.iconStyle = {
   boltHeight = 7.6,
   boltGap = 0.4, -- from the digits' advance box to the bolt's ink
 }
+
+-- Lets a config name only the keys it changes
+local iconDefaults = { __index = obj.iconStyle }
 
 --- BatteryMonitor.iconLevels
 --- Variable
@@ -132,7 +136,7 @@ obj.alertDuration = 10
 ---  * onBattery - Boolean; the rule is inert unless the power source matches
 ---  * percentage - Charge threshold. On battery it is a floor (fires at or below); on AC a ceiling (fires at or above)
 ---  * timeRemaining - Minutes-remaining threshold, fires at or below. Mutually exclusive with `percentage`
----  * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing
+---  * repeatEvery - Seconds between repeats while the threshold stays crossed, or `false` to fire once per crossing. A reading that hovers around the threshold does not fire more often than this either
 ---  * fn - Called as `fn(BatteryMonitor, snapshot)` when the rule fires
 ---
 --- A rule is only ever consulted while its threshold is met, so `repeatEvery` cannot nag about a battery that has since recovered.
@@ -141,9 +145,9 @@ obj.rules = {
     onBattery = true,
     percentage = 10,
     repeatEvery = false,
-    fn = function(self)
+    fn = function(self, snapshot)
       self:speak("LOW BATTERY", 25)
-      self:showAlert("Low Battery", "Battery at 10%")
+      self:showAlert("Low Battery", string.format("Battery at %d%%", math.floor(snapshot.percentage)))
     end,
   },
   {
@@ -188,7 +192,8 @@ obj.rules = {
 obj.menubarItem = nil
 obj.batteryWatcher = nil
 obj.updateTimer = nil
-obj.synthesizer = nil -- held for the duration of an utterance; a collected synthesizer stops mid-word
+obj.synthesizer = nil -- utterance in progress
+obj.savedAudio = nil -- device state before speech
 obj.ruleState = {} -- per rule: { met = boolean, lastFired = number }
 obj.currentSource = nil -- last seen power source, so a transition can be told from a plain update
 obj.iconCanvas = nil -- built once and only re-textured; rebuilding per update would allocate an NSView each time
@@ -224,15 +229,18 @@ end
 
 -- One pass per update: every hs.battery accessor takes its own IOKit snapshot internally, and percentage() takes two, so each reading here is a real round trip
 function obj:snapshot()
-  local source = hs.battery.powerSource() or "no battery"
-  local onBattery = source == "Battery Power"
-  local snapshot = { source = source, onBattery = onBattery, percentage = hs.battery.percentage() }
+  local percentage = hs.battery.percentage()
+  -- powerSource() says "AC Power" on a Mac without a battery, so the missing percentage tells
+  local source = percentage and hs.battery.powerSource() or "no battery"
+  -- The state of the source itself, so a discharging UPS counts as a battery
+  local onBattery = hs.battery.powerSourceType() == "Battery Power"
+  local snapshot = { source = source, onBattery = onBattery, percentage = percentage }
   -- Its own round trip, and the reason the icon can tell a topped-up charger from a charging one: on AC at 100% this goes false while the source stays "AC Power"
   snapshot.charging = hs.battery.isCharging() and true or false
   -- Only the figure the current source can produce; the other one is a sentinel either way
   if onBattery then
     snapshot.timeRemaining = hs.battery.timeRemaining()
-  else
+  elseif snapshot.charging then
     snapshot.timeToFull = hs.battery.timeToFullCharge()
   end
   return snapshot
@@ -255,34 +263,54 @@ end
 function obj:speak(text, volume)
   if self.suppressAudio then return self end
 
-  local audio = hs.audiodevice.defaultOutputDevice()
-  local priorVolume, priorMuted
-  if audio then
-    -- Some devices report neither a volume nor a mute state, hence the per-reading guards
-    priorVolume, priorMuted = audio:volume(), audio:muted()
-    if volume and priorVolume then audio:setVolume(volume) end
-    if priorMuted then audio:setMuted(false) end
-  end
-
+  -- Before the device is touched, so a voice that cannot be created changes nothing
   local ok, synthesizer = pcall(hs.speech.new, self.voice)
   if not ok or not synthesizer then
     self:warnOnce("speech", "could not create the %s voice (%s)", tostring(self.voice), tostring(synthesizer))
     return self
   end
 
+  local audio = hs.audiodevice.defaultOutputDevice()
+  if self.savedAudio and self.savedAudio.device ~= audio then self:endSpeech() end
   if self.synthesizer then pcall(self.synthesizer.stop, self.synthesizer) end
   self.synthesizer = synthesizer
 
-  synthesizer:setCallback(function(_, why)
-    if why ~= "didFinish" then return end
-    if audio then
-      if priorVolume then audio:setVolume(priorVolume) end
-      if priorMuted then audio:setMuted(true) end
+  if audio then
+    -- A second alert keeps the state the first one saved, because the device now reports the first one's level
+    local saved = self.savedAudio or { device = audio }
+    self.savedAudio = saved
+    -- Some devices report neither a volume nor a mute state, hence the per-reading guards
+    if volume then saved.volume = saved.volume or audio:volume() end
+    if saved.volume then audio:setVolume(volume or saved.volume) end
+    if audio:muted() then
+      saved.muted = true
+      audio:setMuted(false)
     end
-    if self.synthesizer == synthesizer then self.synthesizer = nil end
+  end
+
+  -- Compares its own argument: a closure over `synthesizer` would keep every synthesizer alive for good
+  synthesizer:setCallback(function(finished, why)
+    -- A stopped synthesizer reports didFinish too, after its successor has started
+    if why ~= "didFinish" or finished ~= self.synthesizer then return end
+    self.synthesizer = nil
+    self:endSpeech()
   end)
-  synthesizer:speak(text)
+  if not synthesizer:speak(text) then self:endSpeech() end
   return self
+end
+
+-- Cuts off any utterance and gives the output device back the volume and mute state that speak() found
+function obj:endSpeech()
+  if self.synthesizer then
+    pcall(self.synthesizer.stop, self.synthesizer)
+    self.synthesizer = nil
+  end
+
+  local saved = self.savedAudio
+  self.savedAudio = nil
+  if not saved then return end
+  if saved.volume then saved.device:setVolume(saved.volume) end
+  if saved.muted then saved.device:setMuted(true) end
 end
 
 --- BatteryMonitor:showAlert(message[, informativeText]) -> self
@@ -346,7 +374,7 @@ end
 function obj:ensureCanvas()
   if self.iconCanvas then return self.iconCanvas end
 
-  local style = self.iconStyle
+  local style = setmetatable(self.iconStyle, iconDefaults)
   local body = style.body
 
   local ok, canvas = pcall(hs.canvas.new, { x = 0, y = 0, w = style.width, h = style.height })
@@ -415,7 +443,6 @@ function obj:ensureCanvas()
   return canvas
 end
 
--- delete(), not hide(), so no NSWindow outlives a reload
 function obj:discardCanvas()
   if self.iconCanvas then
     pcall(self.iconCanvas.delete, self.iconCanvas)
@@ -514,7 +541,8 @@ local function safeBatteryData()
     -- Per-key pcall, so one unavailable IOKit reading costs its own row, not the submenu
     if type(fn) == "function" then
       local ok, value = pcall(fn)
-      data[key] = (ok and value ~= nil) and value or "n/a"
+      if not ok or value == nil then value = "n/a" end
+      data[key] = value
     end
   end
   return data
@@ -540,12 +568,12 @@ rawBatteryData = function(tbl)
 end
 
 -- Private API, and only reachable from the menu, so a failure degrades one row rather than the icon
-local function chargingState()
+local function chargingState(onBattery)
   if hs.battery.isCharged() then return "Fully Charged" end
   if hs.battery.isCharging() then return hs.battery.isFinishingCharge() and "Finishing Charge" or "Charging" end
   local ok, sources = pcall(hs.battery._powerSources)
   if ok and sources and sources[1] and sources[1]["Optimized Battery Charging Engaged"] then return "On Hold" end
-  return "On Battery"
+  return onBattery and "On Battery" or "Not Charging"
 end
 
 -- Minutes as h:mm, or the reason there is no figure to show
@@ -563,7 +591,7 @@ function obj:buildMenu()
     table.insert(menu, { title = GLYPH_AC .. "  No Battery" })
   else
     local glyph = (snapshot.source == "AC Power") and GLYPH_AC or GLYPH_BATTERY
-    table.insert(menu, { title = glyph .. "  " .. chargingState() })
+    table.insert(menu, { title = glyph .. "  " .. chargingState(snapshot.onBattery) })
   end
   table.insert(menu, { title = "-" })
 
@@ -581,6 +609,12 @@ function obj:buildMenu()
   end
 
   local maxCapacity, designCapacity = hs.battery.maxCapacity(), hs.battery.designCapacity()
+  if not maxCapacity or not designCapacity then
+    -- macOS 27 keeps both one level down, where hs.battery 1.1.1 does not look
+    local ok, battery = pcall(hs.battery._appleSmartBattery)
+    local data = ok and battery and battery.BatteryData or {}
+    maxCapacity, designCapacity = data.AppleRawMaxCapacity, data.DesignCapacity
+  end
   table.insert(menu, {
     title = GLYPH_HEALTH
       .. "  Battery Health: "
@@ -634,9 +668,13 @@ function obj:evaluateRules(snapshot, arming)
         state.met = false
       elseif not state.met then
         state.met = true
-        state.lastFired = now
-        if not arming then self:fire(index, rule, snapshot) end
-      elseif rule.repeatEvery and (now - (state.lastFired or 0)) >= rule.repeatEvery then
+        -- A time estimate hovers around its threshold, so a repeating rule keeps its interval across crossings too
+        if not (rule.repeatEvery and state.lastFired and now - state.lastFired < rule.repeatEvery - 1) then
+          state.lastFired = now
+          if not arming then self:fire(index, rule, snapshot) end
+        end
+      -- One second of slack: the timer that drives this can tick a few milliseconds early
+      elseif rule.repeatEvery and (now - (state.lastFired or 0)) >= rule.repeatEvery - 1 then
         state.lastFired = now
         self:fire(index, rule, snapshot)
       end
@@ -646,7 +684,7 @@ end
 
 --- BatteryMonitor:update([arming]) -> self
 --- Method
---- Reads the battery once and brings the menubar title and the rules up to date.
+--- Reads the battery once and brings the menubar icon and the rules up to date.
 ---
 --- Parameters:
 ---  * arming - An optional boolean. When true, rules whose threshold is already crossed are recorded as crossed without firing
@@ -657,7 +695,9 @@ end
 --- Called for you by the battery watcher and the fallback timer; exposed for prodding from the Console.
 function obj:update(arming)
   local snapshot = self:snapshot()
-  self:updateMenubar(snapshot)
+  -- On its own, so an icon that cannot be drawn does not cost the alerts
+  local ok, err = pcall(self.updateMenubar, self, snapshot)
+  if not ok then self:warnOnce("icon", "could not draw the icon: %s", tostring(err)) end
 
   if snapshot.source == "no battery" then return self end
 
@@ -677,7 +717,7 @@ function obj:update(arming)
   return self
 end
 
--- Every entry point goes through here: a throw inside a watcher callback is otherwise invisible, and one inside a timer callback stops the timer for good
+-- Every entry point goes through here, so a failed update is logged under this Spoon's name
 function obj:safeUpdate(arming)
   local ok, err = pcall(self.update, self, arming)
   if not ok then self.logger.ef("update failed: %s", tostring(err)) end
@@ -771,10 +811,7 @@ function obj:stop()
     self[name] = nil
   end
 
-  if self.synthesizer then
-    pcall(self.synthesizer.stop, self.synthesizer)
-    self.synthesizer = nil
-  end
+  self:endSpeech()
 
   if self.menubarItem then
     pcall(self.menubarItem.delete, self.menubarItem)
@@ -809,10 +846,7 @@ function obj:setSuppressAudio(state)
     self.suppressAudio = state and true or false
   end
   hs.settings.set(SUPPRESS_AUDIO_KEY, self.suppressAudio)
-  if self.suppressAudio and self.synthesizer then
-    pcall(self.synthesizer.stop, self.synthesizer)
-    self.synthesizer = nil
-  end
+  if self.suppressAudio then self:endSpeech() end
   self.logger.i("suppress audio " .. tostring(self.suppressAudio))
   return self
 end
