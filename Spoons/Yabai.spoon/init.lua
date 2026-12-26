@@ -1363,6 +1363,7 @@ end
 ---
 --- Notes:
 ---  * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.
+---  * Takes a fullscreen window out of fullscreen first, which puts it back on the desktop it came from.
 function obj:moveWindowToSpace(winId, spaceId)
   self:listSpaces(function(entries, err)
     if not entries then return self:reportFailure("re-read the Spaces", err) end
@@ -1382,22 +1383,49 @@ function obj:moveWindowToSpace(winId, spaceId)
       self:confirmThen(string.format("Moved window to %s", name), probe)
     end
 
-    if self:yabaiBinary() then
-      -- Window id first, destination index after the flag
-      self:yabaiRun({ "--message", "window", fmtId(winId), "--space", tostring(target.index) }, function(ok, _, why)
-        if ok then return self:confirmThen(string.format("Moved window to %s", name), probe) end
-        -- Needs no scripting addition since yabai 7.1.25, so a refusal usually means yabai has lost track of the window
-        self.logger.f(
-          "yabai could not move window %s to Space %d (%s); falling back to hs.spaces",
-          fmtId(winId),
-          spaceId,
-          tostring(why)
-        )
+    local function move()
+      if self:yabaiBinary() then
+        -- Window id first, destination index after the flag
+        self:yabaiRun({ "--message", "window", fmtId(winId), "--space", tostring(target.index) }, function(ok, _, why)
+          if ok then return self:confirmThen(string.format("Moved window to %s", name), probe) end
+          -- Needs no scripting addition since yabai 7.1.25, so a refusal usually means yabai has lost track of the window
+          self.logger.f(
+            "yabai could not move window %s to Space %d (%s); falling back to hs.spaces",
+            fmtId(winId),
+            spaceId,
+            tostring(why)
+          )
+          viaSpaces()
+        end)
+      else
         viaSpaces()
-      end)
-    else
-      viaSpaces()
+      end
     end
+
+    local function source()
+      local ids = select(2, pcall(hs.spaces.windowSpaces, winId))
+      return type(ids) == "table" and findSpace(entries, ids[1]) or nil
+    end
+    local from = source()
+    if not (from and from.isFullscreen) then return move() end
+
+    -- macOS moves no window out of a fullscreen Space, but one that leaves fullscreen goes back to its desktop
+    local win = self.listedWindows[winId] or hs.window.get(winId)
+    if not win then return self:reportFailure("move that window to " .. name, "take it out of fullscreen first") end
+    win:setFullScreen(false)
+    self:pollUntil(
+      function(answer)
+        local now = source()
+        answer(now ~= nil and not now.isFullscreen)
+      end,
+      self.verifyTimeout * 2,
+      self.verifyInterval,
+      function(left)
+        if not left then return self:reportFailure("move that window to " .. name, "it did not leave fullscreen") end
+        if source().id ~= spaceId then return move() end
+        self:confirmThen(string.format("Moved window to %s", name), probe)
+      end
+    )
   end)
   return self
 end

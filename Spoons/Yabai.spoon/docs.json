@@ -225,10 +225,11 @@
       {
         "def": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "desc": "Moves one window to another Space.",
-        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
+        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.\n * Takes a fullscreen window out of fullscreen first, which puts it back on the desktop it came from.",
         "name": "moveWindowToSpace",
         "notes": [
-          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert."
+          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
+          " * Takes a fullscreen window out of fullscreen first, which puts it back on the desktop it came from."
         ],
         "parameters": [
           " * winId - The window id to move",
@@ -1611,10 +1612,11 @@
       {
         "def": "Yabai:moveWindowToSpace(winId, spaceId) -> self",
         "desc": "Moves one window to another Space.",
-        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
+        "doc": "Moves one window to another Space.\n\nParameters:\n * winId - The window id to move\n * spaceId - The stable Space id to move it to\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.\n * Takes a fullscreen window out of fullscreen first, which puts it back on the desktop it came from.",
         "name": "moveWindowToSpace",
         "notes": [
-          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert."
+          " * Needs yabai since macOS 15. Without it, the Spoon calls `hs.spaces.moveWindowToSpace()`, which returns `true` there and moves nothing. The Spoon checks the result and shows an alert.",
+          " * Takes a fullscreen window out of fullscreen first, which puts it back on the desktop it came from."
         ],
         "parameters": [
           " * winId - The window id to move",
