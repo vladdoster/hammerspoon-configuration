@@ -6,14 +6,13 @@
 --- macOS has no command that pulls a window towards you. This Spoon lists the windows on your other
 --- Spaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.
 ---
---- It tries three methods in turn, and checks where the window ended up after each one:
+--- It tries two methods in turn, and checks where the window ended up after each one:
 ---
 --- 1. yabai, when it is installed.
 --- 2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since
 ---    macOS 15 (Hammerspoon issue #3698).
---- 3. A simulated drag across Spaces. In tests on macOS 27.4, the window stayed behind.
 ---
---- Without yabai, summoning therefore fails on macOS 27.4. After a failure, press the hotkey again
+--- Without yabai, summoning therefore fails since macOS 15. After a failure, press the hotkey again
 --- to go to the window instead.
 ---
 --- macOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.
@@ -63,8 +62,6 @@ obj.useMissionControlNames = false
 --- SummonWindow.focusAfterMove
 --- Variable
 --- Whether a summoned window is focused and raised once it arrives. Defaults to `true`.
----
---- A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.
 obj.focusAfterMove = true
 
 --- SummonWindow.chooserRows
@@ -143,50 +140,12 @@ obj.yabaiVerifyTimeout = 0.6
 --- Only the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space.
 obj.yabaiCacheSeconds = 3
 
---- SummonWindow.dragFallback
---- Variable
---- Whether to drag the window across when the other methods did not move it. Defaults to `true`.
----
---- A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.
----
---- In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.
-obj.dragFallback = true
-
 --- SummonWindow.gotoGraceSeconds
 --- Variable
 --- Seconds during which you can go to a window that could not be moved. Defaults to `4`.
 ---
 --- After a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual.
 obj.gotoGraceSeconds = 4
-
---- SummonWindow.useFnModifier
---- Variable
---- Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.
----
---- Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.
-obj.useFnModifier = true
-
---- SummonWindow.dragTiming
---- Variable
---- Delays in seconds between the stages of a drag.
----
---- If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.
-obj.dragTiming = {
-  warpSettle = 0.03, -- cursor warp emits no event, so give listeners a moment to notice
-  raiseSettle = 0.12, -- after raise()/focus(), before the frame can be trusted
-  downToDrag = 0.05, -- mouse down -> the drag event that arms the gesture
-  dragToHop = 0.08, -- armed -> first Space switch
-  keyHold = 0.03, -- between modifier and key events, as hardware would
-  hopPoll = 0.05, -- how often to ask whether the Space switch landed
-  hopTimeout = 1.60, -- per hop; a Space slide is ~0.5s, so this is ample
-  hopSettle = 0.22, -- the Space id flips when the switch commits, not when it finishes
-  preRelease = 0.30, -- final landing -> mouse up
-  postRelease = 0.10, -- mouse up -> undoing the pixel nudge
-  verifyTimeout = 1.50, -- how long to keep asking whether the window actually landed
-}
-
--- Lets a config name only the stages it changes
-local dragDefaults = { __index = obj.dragTiming }
 
 -- Internal state
 
@@ -200,9 +159,6 @@ obj.byId = {}
 
 -- id -> the descriptive entry from the same pass, for naming things in failure messages
 obj.lastEntries = {}
-
--- The in-flight drag. Dangerous state -- macOS believes a button is physically held -- so it all lives in one table that abortDrag() can tear down at once
-obj.dragJob = nil
 
 -- A standing offer to jump to an unmovable window's Space, taken by the next hotkey press
 obj.pendingGoto = nil
@@ -315,7 +271,7 @@ function obj:spacesFor(win)
   return spaces
 end
 
--- Must agree with classify(), which skips fullscreen Spaces; taking spaces[1] would route the walk somewhere the window is not, and grabPoint() would seize whatever sat under the cursor
+-- Skips fullscreen Spaces, because macOS does not let a window leave one
 local function firstMovableSpace(spaces, types)
   if not spaces then return nil end
   for _, id in ipairs(spaces) do
@@ -337,7 +293,6 @@ end
 ---
 --- Notes:
 ---  * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.
----  * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.
 function obj:windowIsOn(win, spaceId)
   local spaces = self:spacesFor(win)
   if not spaces then return false end
@@ -360,9 +315,6 @@ end
 
 -- The Space we would be moving a window into, or nil plus a reason to show the user
 function obj:summonableSpace()
-  -- Mid-drag the current Space is only a stop on the way
-  if self.dragJob then return nil, "a drag is already in progress" end
-
   local current = self:currentSpace()
   if not current then return nil, "hs.spaces is unavailable" end
 
@@ -514,7 +466,7 @@ function obj:yabaiBinary()
   return nil
 end
 
--- Calls done() exactly once, or not at all if torn down in flight; answering twice would walk the ladder twice and start a drag nobody asked for
+-- Calls done() exactly once, or not at all if torn down in flight; answering twice would walk the ladder twice
 function obj:yabaiRun(args, done)
   local bin = self:yabaiBinary()
   if not bin then return done(false, nil, "not installed") end
@@ -630,7 +582,7 @@ function obj:yabaiQuery(kind, force, done)
     -- A list from before yabai stopped answering offers windows it can no longer move
     self.yabaiCache[kind] = nil
     if not ok then
-      -- A first query failing overwhelmingly means installed but not running; worth one line, since the alternative is silently paying for a second-long drag forever
+      -- A first query failing overwhelmingly means installed but not running; worth one line, since every summon would otherwise fail without a reason
       why = err
       self.yabaiLastError = tostring(err)
       self.yabaiFailedAt = hs.timer.secondsSinceEpoch()
@@ -1057,361 +1009,6 @@ function obj:buildMenu()
   return menu
 end
 
--- Synthetic input
-
-local ET = hs.eventtap.event
-local TY = ET.types
-local PR = ET.properties
-
--- clickState is set by hand: the constructor leaves it zero, which NSEvent reports as a clickCount of 0, and Chromium-derived apps read that as "not a real click"
-local function mouseDown(pt)
-  local e = ET.newMouseEvent(TY.leftMouseDown, pt)
-  pcall(function()
-    e:setProperty(PR.mouseEventClickState, 1)
-  end)
-  e:post()
-end
-
--- What makes the routine work: macOS starts a move gesture only when a drag FOLLOWS the press, and apps that hit-test their own titlebars ignore a press without one
-local function mouseDrag(pt, dx)
-  local e = ET.newMouseEvent(TY.leftMouseDragged, { x = pt.x + dx, y = pt.y })
-  pcall(function()
-    e:setProperty(PR.mouseEventDeltaX, dx)
-    e:setProperty(PR.mouseEventDeltaY, 0)
-  end)
-  e:post()
-end
-
-local function mouseUp(pt)
-  ET.newMouseEvent(TY.leftMouseUp, pt):post()
-end
-
--- absolutePosition is a warp and generates no move event, so post one too and satisfy both kinds of observer
-local function placeCursor(pt)
-  hs.mouse.absolutePosition(pt)
-  ET.newMouseEvent(TY.mouseMoved, pt):post()
-end
-
--- Idempotent, since the end of an arrow and every teardown path both call it
-local function releaseCtrl(job)
-  if not job.ctrlDown then return end
-  job.ctrlDown = false
-  pcall(function()
-    ET.newKeyEvent("ctrl", false):post()
-  end)
-end
-
--- The ctrl-up is the dangerous half, posted from a timer: a teardown mid-sequence would strand ctrl down system-wide, so the timers live on the job and ctrlDown records the debt
-local function pressSpaceArrow(job, dir, useFn, keyHold, done)
-  local mods = useFn and { "ctrl", "fn" } or { "ctrl" }
-  ET.newKeyEvent("ctrl", true):post()
-  job.ctrlDown = true
-  job.timer = hs.timer.doAfter(keyHold, function()
-    if job.finished then return end
-    ET.newKeyEvent(mods, dir, true):post()
-    job.timer = hs.timer.doAfter(keyHold, function()
-      if job.finished then return end
-      ET.newKeyEvent(mods, dir, false):post()
-      releaseCtrl(job)
-      done()
-    end)
-  end)
-end
-
--- Dragging a window across Spaces
-
--- The dead strip left of the close button: the centre tears off a browser tab, a fixed titlebar height misses compact toolbars, and the close button's frame gives a true centre line
-function obj:grabPoint(win)
-  local okF, f = pcall(win.frame, win)
-  if not okF or not f then return nil, "window has no frame" end
-
-  local ok, ax = pcall(hs.axuielement.windowElement, win)
-  if ok and ax then
-    local okB, btn = pcall(function()
-      return ax.AXCloseButton
-    end)
-    local cf = okB and btn and btn.AXFrame
-    if cf and cf.x and cf.h and cf.h > 0 then
-      return {
-        x = math.floor(f.x + (cf.x - f.x) / 2),
-        y = math.floor(cf.y + cf.h / 2),
-      }
-    end
-  end
-
-  -- No close button: the three lights sit 20pt apart, so its left edge is ~40pt from zoom's
-  local okZ, zr = pcall(win.zoomButtonRect, win)
-  if okZ and type(zr) == "table" and zr.x and zr.h and zr.h > 0 then
-    return {
-      x = math.floor(f.x + math.max(6, (zr.x - 40 - f.x) / 2)),
-      y = math.floor(zr.y + zr.h / 2),
-    }
-  end
-
-  -- Neither means there is genuinely no titlebar, and a guessed point would press into content
-  return nil, "window has no titlebar to grab"
-end
-
--- The full list, not just user Spaces: the arrow keys step through fullscreen ones too
-function obj:spaceOrder(win)
-  local scr = win:screen()
-  local uuid = scr and scr:getUUID()
-  if not uuid then return nil, "window is not on any screen" end
-  local ok, list = pcall(hs.spaces.spacesForScreen, uuid)
-  if not ok or type(list) ~= "table" or #list == 0 then return nil, "could not read the Space order for this screen" end
-  return list
-end
-
--- Precomputing the route is what lets every hop be gated on arriving somewhere known rather than on a hopeful delay
-local function pathBetween(order, fromIdx, toIdx)
-  local step = (toIdx > fromIdx) and 1 or -1
-  local path = {}
-  for i = fromIdx + step, toIdx, step do
-    path[#path + 1] = order[i]
-  end
-  return path, (step == 1) and "right" or "left"
-end
-
---- SummonWindow:abortDrag() -> self
---- Method
---- Releases the mouse button and abandons any drag in progress.
----
---- Parameters:
----  * None
----
---- Returns:
----  * The SummonWindow object
----
---- Notes:
----  * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.
-function obj:abortDrag()
-  local job = self.dragJob
-  if job and not job.finished then
-    job.finished = true
-    if job.holding then pcall(mouseUp, hs.mouse.absolutePosition()) end
-    releaseCtrl(job)
-    if job.watchdog then pcall(function()
-      job.watchdog:stop()
-    end) end
-    if job.timer then pcall(function()
-      job.timer:stop()
-    end) end
-    pcall(hs.mouse.absolutePosition, job.cursor)
-    self.dragJob = nil
-    self.logger.w("drag aborted")
-  end
-  return self
-end
-
--- A window can only be picked up on the visible Space, so this walks there, takes hold, and walks back carrying it. Both legs use the keyboard shortcut, since Mission Control eats mouse events
-function obj:dragToCurrentSpace(win, done)
-  local T = setmetatable(self.dragTiming, dragDefaults)
-
-  if self.dragJob then return done(false, "a drag is already in progress") end
-  if hs.eventtap.isSecureInputEnabled() then
-    -- A focused password field anywhere swallows synthetic keys, stranding the window mid-air
-    return done(false, "secure input is active, so Space switches would be ignored")
-  end
-
-  local okHere, here = pcall(hs.spaces.focusedSpace)
-  if not okHere or type(here) ~= "number" then return done(false, "could not determine the current Space") end
-  local spaces = self:spacesFor(win)
-  if not spaces or #spaces == 0 then return done(false, "could not determine the window's Space") end
-  local from = firstMovableSpace(spaces, self:spaceModel().types)
-  if not from then return done(false, "the window is only on a fullscreen Space, which it cannot be dragged out of") end
-
-  local order, oErr = self:spaceOrder(win)
-  if not order then return done(false, oErr) end
-  local iFrom, iHere = hs.fnutils.indexOf(order, from), hs.fnutils.indexOf(order, here)
-  if not (iFrom and iHere) then
-    return done(false, "the window is on a different display; dragging across screens does not work")
-  end
-
-  local outPath, outDir = pathBetween(order, iHere, iFrom) -- empty-handed, to fetch it
-  local backPath, backDir = pathBetween(order, iFrom, iHere) -- loaded, bringing it home
-
-  -- From here a button may be held, so there is exactly one exit path and it always releases: finishing, a step throwing and the watchdog all go through finish()
-
-  local job = {
-    cursor = hs.mouse.absolutePosition(),
-    frame = nil,
-    grab = nil,
-    holding = false,
-    finished = false,
-    ctrlDown = false,
-    watchdog = nil,
-    timer = nil,
-    dragSign = 1,
-    failed = nil,
-  }
-  local walk
-
-  local function finish(ok, err)
-    if job.finished then return end
-
-    -- Release first, before anything that could itself fail
-    if job.holding then
-      pcall(mouseUp, hs.mouse.absolutePosition())
-      job.holding = false
-    end
-    releaseCtrl(job)
-    if job.timer then pcall(function()
-      job.timer:stop()
-    end) end
-
-    -- The first failure walks home empty-handed before it reports; a second one, on that walk, ends it where it is
-    local at = not ok and not job.failed and hs.fnutils.indexOf(order, self:currentSpace())
-    job.failed = job.failed or err
-    if at and at ~= iHere then
-      local path, dir = pathBetween(order, at, iHere)
-      return walk(path, dir, 1, function()
-        finish(false)
-      end)
-    end
-
-    job.finished = true
-    if job.watchdog then pcall(function()
-      job.watchdog:stop()
-    end) end
-    self.dragJob = nil
-
-    -- Every step lives in job.timer: a garbage collection cancels a timer that nothing refers to
-    job.timer = hs.timer.doAfter(T.postRelease, function()
-      -- Undo the arming nudges: the alternating sign should cancel them, but an app that snapped the window mid-drag will have moved it anyway
-      if job.frame then
-        local okVis, visible = pcall(win.isVisible, win)
-        if okVis and visible then pcall(win.setFrame, win, job.frame) end
-      end
-      pcall(hs.mouse.absolutePosition, job.cursor)
-      done(ok, job.failed)
-    end)
-  end
-
-  -- Not belt and braces: hs.timer callbacks run protected, so a throw would stop the sequence silently with the button still down, and only the watchdog would rescue it
-  local function step(fn)
-    return function()
-      if job.finished then return end
-      local ok, err = pcall(fn)
-      if not ok then finish(false, tostring(err)) end
-    end
-  end
-
-  local hops = #outPath + #backPath
-  job.watchdog = hs.timer.doAfter(2.0 + (T.hopTimeout + 0.3) * hops, function()
-    -- Marked failed first, so finish() starts no walk that nothing would be left to rescue
-    job.failed = job.failed or "the drag stalled and was abandoned"
-    finish(false)
-  end)
-
-  -- One hop, gated on arriving somewhere known: the window server drops Space-switch input while a switch animates, so a burst of N presses yields one or two hops with no way to tell which
-  local function hop(dir, expectId, onOk)
-    pressSpaceArrow(job, dir, self.useFnModifier, T.keyHold, function()
-      local deadline = hs.timer.secondsSinceEpoch() + T.hopTimeout
-      local function arrived()
-        local ok, cur = pcall(hs.spaces.focusedSpace)
-        return ok and cur == expectId
-      end
-      job.timer = hs.timer.waitUntil(function()
-        return arrived() or hs.timer.secondsSinceEpoch() > deadline
-      end, function()
-        if not arrived() then
-          local _, cur = pcall(hs.spaces.focusedSpace)
-          return finish(
-            false,
-            string.format("Space switch timed out (wanted %s, still on %s)", tostring(expectId), tostring(cur))
-          )
-        end
-        job.timer = hs.timer.doAfter(T.hopSettle, step(onOk))
-      end, T.hopPoll)
-    end)
-  end
-
-  -- Each landing gets a fresh drag event so the gesture cannot lapse, with an alternating sign so the nudges cancel out
-  function walk(path, dir, i, onDone)
-    if i > #path then return onDone() end
-    hop(dir, path[i], function()
-      if job.holding and job.grab then
-        mouseDrag(job.grab, job.dragSign)
-        job.dragSign = -job.dragSign
-      end
-      walk(path, dir, i + 1, onDone)
-    end)
-  end
-
-  local function release()
-    job.timer = hs.timer.doAfter(
-      T.preRelease,
-      step(function()
-        mouseUp(hs.mouse.absolutePosition())
-        job.holding = false
-        finish(true, nil)
-      end)
-    )
-  end
-
-  local function grabAndReturn()
-    pcall(win.unminimize, win)
-    pcall(win.raise, win)
-    pcall(win.focus, win)
-
-    job.timer = hs.timer.doAfter(
-      T.raiseSettle,
-      step(function()
-        -- Raising matters: if another window overlaps the grab point we would seize that one
-        local pt, gErr = self:grabPoint(win)
-        if not pt then return finish(false, gErr) end
-
-        job.grab = pt
-        job.frame = win:frame()
-
-        placeCursor(pt)
-        job.timer = hs.timer.doAfter(
-          T.warpSettle,
-          step(function()
-            -- An always-on-top window of another app takes the press and travels instead; our own overlays let it through
-            local hit = hs.axuielement.systemElementAtPosition(pt)
-            local pid = hit and hit:pid()
-            if pid and pid ~= win:pid() and pid ~= hs.processInfo.processID then
-              return finish(false, "another window covers its titlebar")
-            end
-            mouseDown(pt)
-            job.holding = true -- set the instant the button goes down, so every exit releases
-
-            job.timer = hs.timer.doAfter(
-              T.downToDrag,
-              step(function()
-                mouseDrag(pt, 1)
-                job.dragSign = -1
-                job.timer = hs.timer.doAfter(
-                  T.dragToHop,
-                  step(function()
-                    walk(backPath, backDir, 1, release)
-                  end)
-                )
-              end)
-            )
-          end)
-        )
-      end)
-    )
-  end
-
-  self.logger.f(
-    "dragging window %s home: %d hop(s) %s to fetch, %d back",
-    tostring(win:id()),
-    #outPath,
-    outDir,
-    #backPath
-  )
-  self.dragJob = job
-  step(function()
-    -- ctrl+arrow switches the display under the pointer
-    local scr = win:screen()
-    if hs.mouse.getCurrentScreen() ~= scr then placeCursor(scr:fullFrame().center) end
-    walk(outPath, outDir, 1, grabAndReturn)
-  end)()
-end
-
 -- Spoon API
 
 --- SummonWindow:init() -> self
@@ -1494,7 +1091,7 @@ function obj:start()
     self.logger.w("accessibility permission not granted; nothing will work until it is")
   end
   if not (hs.spaces and hs.spaces.moveWindowToSpace) then
-    self.logger.w("hs.spaces.moveWindowToSpace is unavailable; relying on yabai and dragging")
+    self.logger.w("hs.spaces.moveWindowToSpace is unavailable; relying on yabai")
   end
 
   -- Warmed now rather than on the first summon, so the first list after a reload is as complete as every later one; returns immediately when yabai is absent
@@ -1517,8 +1114,7 @@ end
 --- Notes:
 ---  * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
-  -- First, before any handle is dropped: a drag holds a mouse button whose release timers are about to become unreachable, and a yabai command would answer into a half-torn-down Spoon
-  self:abortDrag()
+  -- First, before any handle is dropped: a yabai command would answer into a half-torn-down Spoon
   self:abortYabai()
   self.epoch = self.epoch + 1
   self.pendingGoto = nil
@@ -1666,7 +1262,7 @@ end
 
 -- The move ladder
 
--- Least intrusive first; this list IS the control flow. `run` reports only that it issued its request, never success, because all three lie -- arrival is decided by confirmArrival() alone
+-- Least intrusive first; this list IS the control flow. `run` reports only that it issued its request, never success, because both lie -- arrival is decided by confirmArrival() alone
 local ENGINES = {
   {
     -- Ahead of the native rung, which is free only in CPU: it costs 350ms of wall clock finding out it did nothing, on every summon, where yabai answers in about thirty
@@ -1716,23 +1312,6 @@ local ENGINES = {
       )
     end,
   },
-  {
-    -- Last, always: it borrows the pointer and takes the better part of a second, but it is the only rung that works without yabai on macOS 15 and newer
-    name = "drag",
-    available = function(self, win)
-      if not win then return false, "no window object; only yabai can move this one" end
-      if not self.dragFallback then return false, "dragFallback is off" end
-      return true
-    end,
-    verify = function(self)
-      return self.dragTiming.verifyTimeout
-    end,
-    -- A drag can only land on the Space you are looking at, so it is no use once you have left the target
-    run = function(self, win, winId, target, done)
-      if self:currentSpace() ~= target then return done(false, "you left the Space it was summoned to") end
-      self:dragToCurrentSpace(win, done)
-    end,
-  },
 }
 
 --- SummonWindow:summonById(winId) -> self
@@ -1747,7 +1326,7 @@ local ENGINES = {
 ---
 --- Notes:
 ---  * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.
----  * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.
+---  * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.
 function obj:summonById(winId)
   -- lastEntries is the authority, since a yabai-only window has a description and no hs.window
   local entry = self.lastEntries[winId]
@@ -2072,19 +1651,13 @@ function obj:diagnose()
   local model = self:spaceModel(true)
   -- Not reported as a plain "moveWindowToSpace=true": it exists on every build, and what matters is whether it does anything, which on macOS 15+ it does not
   local major = tonumber((hs.host.operatingSystemVersionString() or ""):match("(%d+)%.")) or 0
-  say(
-    "accessibility=%s  secureInput=%s  dragFallback=%s",
-    tostring(hs.accessibilityState()),
-    tostring(hs.eventtap.isSecureInputEnabled()),
-    tostring(self.dragFallback)
-  )
-  -- Reported as a ladder, since which rung carries the work is now a three-way answer
+  say("accessibility=%s", tostring(hs.accessibilityState()))
+  -- Reported as a ladder, since either rung can carry the work
   local yabaiBin = self:yabaiBinary()
   say(
-    "move ladder: 1.yabai=%s  2.native=%s  3.drag=%s",
+    "move ladder: 1.yabai=%s  2.native=%s",
     not self.useYabai and "off" or yabaiBin or "not installed",
-    major >= 15 and "expected DEAD (Hammerspoon #3698)" or "may work on this macOS",
-    tostring(self.dragFallback)
+    major >= 15 and "expected DEAD (Hammerspoon #3698)" or "may work on this macOS"
   )
   say(
     "current Space: %s (%s, type=%s)",
@@ -2110,7 +1683,7 @@ end
 ---  * None
 ---
 --- Returns:
----  * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys
+---  * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `yabai`, `yabaiBusy` and `pendingGoto` keys
 ---
 --- Notes:
 ---  * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.
@@ -2126,7 +1699,6 @@ function obj:status()
     chooserVisible = self.chooser ~= nil and self.chooser:isVisible() or false,
     currentSpace = self:currentSpace(),
     summonable = #self:candidates(),
-    dragging = self.dragJob ~= nil,
     yabai = self:yabaiBinary() or false,
     yabaiBusy = busy,
     pendingGoto = offer and offer.label or nil,

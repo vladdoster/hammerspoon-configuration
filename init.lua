@@ -30,10 +30,10 @@ hs.window.filter.ignoreAlways["Hammerspoon"] = true
 
 hs.loadSpoon("SpoonInstall")
 
--- Reload and quit skip stop() on their own. These three would leave something behind: a raised alert volume, unsaved clipboard entries, a held mouse button
+-- Reload and quit skip stop() on their own. These two would leave something behind: a raised alert volume, unsaved clipboard entries
 -- PinnedWindows is not among them, because switching an app's own float off can need a focus change and a timer, and no timer fires once Lua is closing
 hs.shutdownCallback = function()
-  for _, name in ipairs({ "BatteryMonitor", "ClipboardHistory", "SummonWindow" }) do
+  for _, name in ipairs({ "BatteryMonitor", "ClipboardHistory" }) do
     local loaded = spoon[name]
     if loaded and loaded.running then
       local ok, err = pcall(loaded.stop, loaded)
@@ -54,11 +54,7 @@ use("DeminimizeWindow", { hotkeys = { restore = { hyper, "M" } } })
 use("FocusBorder")
 use("PictureInPicture", { hotkeys = { toggle = { hyper, "P" } } })
 use("PinnedWindows", { hotkeys = { togglePin = { { "cmd", "alt", "shift" }, "P" } } })
--- On macOS 27.4 the drag flips through Spaces and leaves the window behind
-use("SummonWindow", {
-  config = { dragFallback = false },
-  hotkeys = { summon = { { "cmd", "alt", "shift" }, "S" } },
-})
+use("SummonWindow", { hotkeys = { summon = { { "cmd", "alt", "shift" }, "S" } } })
 use("VolumeControl", { hotkeys = { down = { hyper, "Down" }, up = { hyper, "Up" } } })
 use("Yabai", { config = { confirmWhenWindows = false }, hotkeys = { modal = { hyper, "Y" } } })
 

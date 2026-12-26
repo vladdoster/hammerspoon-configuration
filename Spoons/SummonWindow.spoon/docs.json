@@ -10,11 +10,10 @@
       {
         "def": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "desc": "Reports whether a window is currently on a given Space.",
-        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.\n * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.",
+        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
         "name": "windowIsOn",
         "notes": [
-          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
-          " * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released."
+          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved."
         ],
         "parameters": [
           " * win - an `hs.window` object",
@@ -105,29 +104,6 @@
         "type": "Method"
       },
       {
-        "def": "SummonWindow:abortDrag() -> self",
-        "desc": "Releases the mouse button and abandons any drag in progress.",
-        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.",
-        "name": "abortDrag",
-        "notes": [
-          " * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed."
-        ],
-        "parameters": [
-          " * None",
-          ""
-        ],
-        "returns": [
-          " * The SummonWindow object",
-          ""
-        ],
-        "signature": "SummonWindow:abortDrag() -> self",
-        "stripped_doc": [
-          "Releases the mouse button and abandons any drag in progress.",
-          ""
-        ],
-        "type": "Method"
-      },
-      {
         "def": "SummonWindow:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
         "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item.",
@@ -293,11 +269,11 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
         "notes": [
           " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
-          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
+          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
         ],
         "parameters": [
           " * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`",
@@ -341,7 +317,7 @@
       {
         "def": "SummonWindow:status() -> table",
         "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
         "name": "status",
         "notes": [
           " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does."
@@ -351,7 +327,7 @@
           ""
         ],
         "returns": [
-          " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
+          " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
           ""
         ],
         "signature": "SummonWindow:status() -> table",
@@ -430,16 +406,14 @@
       {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nA drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.focusAfterMove",
         "stripped_doc": [
-          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-          "",
-          "A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up."
+          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`."
         ],
         "type": "Variable"
       },
@@ -619,24 +593,6 @@
         "type": "Variable"
       },
       {
-        "def": "SummonWindow.dragFallback",
-        "desc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
-        "doc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.\n\nA drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.\n\nIn tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.",
-        "name": "dragFallback",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.dragFallback",
-        "stripped_doc": [
-          "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
-          "",
-          "A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.",
-          "",
-          "In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches."
-        ],
-        "type": "Variable"
-      },
-      {
         "def": "SummonWindow.gotoGraceSeconds",
         "desc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.",
         "doc": "Seconds during which you can go to a window that could not be moved. Defaults to `4`.\n\nAfter a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual.",
@@ -651,42 +607,10 @@
           "After a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual."
         ],
         "type": "Variable"
-      },
-      {
-        "def": "SummonWindow.useFnModifier",
-        "desc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.",
-        "name": "useFnModifier",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.useFnModifier",
-        "stripped_doc": [
-          "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-          "",
-          "Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces."
-        ],
-        "type": "Variable"
-      },
-      {
-        "def": "SummonWindow.dragTiming",
-        "desc": "Delays in seconds between the stages of a drag.",
-        "doc": "Delays in seconds between the stages of a drag.\n\nIf switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.",
-        "name": "dragTiming",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.dragTiming",
-        "stripped_doc": [
-          "Delays in seconds between the stages of a drag.",
-          "",
-          "If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults."
-        ],
-        "type": "Variable"
       }
     ],
     "desc": "Brings a window from another Mission Control Space to the one you are on.",
-    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS has no command that pulls a window towards you. This Spoon lists the windows on your other\nSpaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.\n\nIt tries three methods in turn, and checks where the window ended up after each one:\n\n1. yabai, when it is installed.\n2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since\n   macOS 15 (Hammerspoon issue #3698).\n3. A simulated drag across Spaces. In tests on macOS 27.4, the window stayed behind.\n\nWithout yabai, summoning therefore fails on macOS 27.4. After a failure, press the hotkey again\nto go to the window instead.\n\nmacOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.\nSee `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.\n\nFullscreen and tiled windows are not listed, because macOS does not let them leave their Space.\nWindows on another display are listed, but since macOS 15 only yabai can move them.",
+    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS has no command that pulls a window towards you. This Spoon lists the windows on your other\nSpaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.\n\nIt tries two methods in turn, and checks where the window ended up after each one:\n\n1. yabai, when it is installed.\n2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since\n   macOS 15 (Hammerspoon issue #3698).\n\nWithout yabai, summoning therefore fails since macOS 15. After a failure, press the hotkey again\nto go to the window instead.\n\nmacOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.\nSee `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.\n\nFullscreen and tiled windows are not listed, because macOS does not let them leave their Space.\nWindows on another display are listed, but since macOS 15 only yabai can move them.",
     "items": [
       {
         "def": "SummonWindow.chooserRows",
@@ -734,52 +658,16 @@
         "type": "Variable"
       },
       {
-        "def": "SummonWindow.dragFallback",
-        "desc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
-        "doc": "Whether to drag the window across when the other methods did not move it. Defaults to `true`.\n\nA drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.\n\nIn tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.",
-        "name": "dragFallback",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.dragFallback",
-        "stripped_doc": [
-          "Whether to drag the window across when the other methods did not move it. Defaults to `true`.",
-          "",
-          "A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.",
-          "",
-          "In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches."
-        ],
-        "type": "Variable"
-      },
-      {
-        "def": "SummonWindow.dragTiming",
-        "desc": "Delays in seconds between the stages of a drag.",
-        "doc": "Delays in seconds between the stages of a drag.\n\nIf switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.",
-        "name": "dragTiming",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.dragTiming",
-        "stripped_doc": [
-          "Delays in seconds between the stages of a drag.",
-          "",
-          "If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults."
-        ],
-        "type": "Variable"
-      },
-      {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nA drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.focusAfterMove",
         "stripped_doc": [
-          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-          "",
-          "A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up."
+          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`."
         ],
         "type": "Variable"
       },
@@ -894,22 +782,6 @@
         "type": "Variable"
       },
       {
-        "def": "SummonWindow.useFnModifier",
-        "desc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-        "doc": "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.\n\nReal arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.",
-        "name": "useFnModifier",
-        "notes": [],
-        "parameters": [],
-        "returns": [],
-        "signature": "SummonWindow.useFnModifier",
-        "stripped_doc": [
-          "Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.",
-          "",
-          "Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces."
-        ],
-        "type": "Variable"
-      },
-      {
         "def": "SummonWindow.useMissionControlNames",
         "desc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.",
         "doc": "Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.\n\nReading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead.",
@@ -1008,29 +880,6 @@
           "yabai can report success for a move that did not happen, so the Spoon checks the window itself."
         ],
         "type": "Variable"
-      },
-      {
-        "def": "SummonWindow:abortDrag() -> self",
-        "desc": "Releases the mouse button and abandons any drag in progress.",
-        "doc": "Releases the mouse button and abandons any drag in progress.\n\nParameters:\n * None\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.",
-        "name": "abortDrag",
-        "notes": [
-          " * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed."
-        ],
-        "parameters": [
-          " * None",
-          ""
-        ],
-        "returns": [
-          " * The SummonWindow object",
-          ""
-        ],
-        "signature": "SummonWindow:abortDrag() -> self",
-        "stripped_doc": [
-          "Releases the mouse button and abandons any drag in progress.",
-          ""
-        ],
-        "type": "Method"
       },
       {
         "def": "SummonWindow:abortYabai() -> self",
@@ -1248,7 +1097,7 @@
       {
         "def": "SummonWindow:status() -> table",
         "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `yabai`, `yabaiBusy` and `pendingGoto` keys\n\nNotes:\n * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.",
         "name": "status",
         "notes": [
           " * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does."
@@ -1258,7 +1107,7 @@
           ""
         ],
         "returns": [
-          " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
+          " * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `yabai`, `yabaiBusy` and `pendingGoto` keys",
           ""
         ],
         "signature": "SummonWindow:status() -> table",
@@ -1294,11 +1143,11 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
         "notes": [
           " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
-          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
+          " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
         ],
         "parameters": [
           " * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`",
@@ -1341,11 +1190,10 @@
       {
         "def": "SummonWindow:windowIsOn(win, spaceId) -> boolean",
         "desc": "Reports whether a window is currently on a given Space.",
-        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.\n * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.",
+        "doc": "Reports whether a window is currently on a given Space.\n\nParameters:\n * win - an `hs.window` object\n * spaceId - the integer id of a Space\n\nReturns:\n * `true` if the window is on that Space, `false` if it is not or cannot be determined\n\nNotes:\n * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
         "name": "windowIsOn",
         "notes": [
-          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.",
-          " * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released."
+          " * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved."
         ],
         "parameters": [
           " * win - an `hs.window` object",
