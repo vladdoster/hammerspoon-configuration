@@ -100,7 +100,7 @@
       {
         "def": "ClipboardHistory:typeById(id) -> boolean",
         "desc": "Types the full text of a history entry into the front app as keystrokes.",
-        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead.\nText entries only. The method refuses an image or files entry with an alert.",
+        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.\nText entries only. The method refuses an image or files entry with an alert.",
         "name": "typeById",
         "notes": [],
         "parameters": [
@@ -113,7 +113,7 @@
           "The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.",
           "Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.",
           "Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.",
-          "Each character is one key event, so a large entry takes visibly long; copy those instead.",
+          "Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.",
           "Text entries only. The method refuses an image or files entry with an alert."
         ],
         "signature": "ClipboardHistory:typeById(id) -> boolean",
@@ -309,7 +309,7 @@
       {
         "def": "ClipboardHistory.maxItemSize",
         "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nText only. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
+        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
@@ -318,7 +318,7 @@
         "stripped_doc": [
           "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
           "",
-          "Text only. For images, see `ClipboardHistory.maxImageSize`.",
+          "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
           "A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`."
         ],
         "type": "Variable"
@@ -343,7 +343,7 @@
       {
         "def": "ClipboardHistory.labelLength",
         "desc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
-        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nDisplay only. The full text is what gets put back on the clipboard.",
+        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nThe full text is what gets put back on the clipboard, but the chooser searches only the part shown.",
         "name": "labelLength",
         "notes": [],
         "parameters": [],
@@ -352,7 +352,7 @@
         "stripped_doc": [
           "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
           "",
-          "Display only. The full text is what gets put back on the clipboard."
+          "The full text is what gets put back on the clipboard, but the chooser searches only the part shown."
         ],
         "type": "Variable"
       },
@@ -374,18 +374,18 @@
       },
       {
         "def": "ClipboardHistory.saveDelay",
-        "desc": "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.",
-        "doc": "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A clean quit or reload loses nothing.",
+        "desc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
+        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
         "name": "saveDelay",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.saveDelay",
         "stripped_doc": [
-          "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.",
+          "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
           "",
           "`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.",
-          "The cost is that entries copied in the last few seconds before a crash are lost. A clean quit or reload loses nothing."
+          "The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
         ],
         "type": "Variable"
       },
@@ -565,7 +565,7 @@
       {
         "def": "ClipboardHistory.labelLength",
         "desc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
-        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nDisplay only. The full text is what gets put back on the clipboard.",
+        "doc": "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.\n\nThe full text is what gets put back on the clipboard, but the chooser searches only the part shown.",
         "name": "labelLength",
         "notes": [],
         "parameters": [],
@@ -574,7 +574,7 @@
         "stripped_doc": [
           "Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.",
           "",
-          "Display only. The full text is what gets put back on the clipboard."
+          "The full text is what gets put back on the clipboard, but the chooser searches only the part shown."
         ],
         "type": "Variable"
       },
@@ -612,7 +612,7 @@
       {
         "def": "ClipboardHistory.maxItemSize",
         "desc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
-        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nText only. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
+        "doc": "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).\n\nFor a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.\nA storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.",
         "name": "maxItemSize",
         "notes": [],
         "parameters": [],
@@ -621,7 +621,7 @@
         "stripped_doc": [
           "Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).",
           "",
-          "Text only. For images, see `ClipboardHistory.maxImageSize`.",
+          "For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.",
           "A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`."
         ],
         "type": "Variable"
@@ -693,18 +693,18 @@
       },
       {
         "def": "ClipboardHistory.saveDelay",
-        "desc": "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.",
-        "doc": "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A clean quit or reload loses nothing.",
+        "desc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
+        "doc": "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.\n\n`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.\nThe cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.",
         "name": "saveDelay",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "ClipboardHistory.saveDelay",
         "stripped_doc": [
-          "Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.",
+          "Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.",
           "",
           "`hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.",
-          "The cost is that entries copied in the last few seconds before a crash are lost. A clean quit or reload loses nothing."
+          "The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`."
         ],
         "type": "Variable"
       },
@@ -966,7 +966,7 @@
       {
         "def": "ClipboardHistory:typeById(id) -> boolean",
         "desc": "Types the full text of a history entry into the front app as keystrokes.",
-        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead.\nText entries only. The method refuses an image or files entry with an alert.",
+        "doc": "Types the full text of a history entry into the front app as keystrokes.\n\nParameters:\n * id - the `id` field of the entry, as carried by a chooser choice\n\nReturns:\n * `true` if the entry was found and typed\n\nThe clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.\nNewlines arrive as Return keystrokes, which a chat or form field may treat as submit.\nRefuses while secure input is on (a focused password field), since synthetic keys are dropped there.\nEach character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.\nText entries only. The method refuses an image or files entry with an alert.",
         "name": "typeById",
         "notes": [],
         "parameters": [
@@ -979,7 +979,7 @@
           "The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.",
           "Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.",
           "Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.",
-          "Each character is one key event, so a large entry takes visibly long; copy those instead.",
+          "Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.",
           "Text entries only. The method refuses an image or files entry with an alert."
         ],
         "signature": "ClipboardHistory:typeById(id) -> boolean",

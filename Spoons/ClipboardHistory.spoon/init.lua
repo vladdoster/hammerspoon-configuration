@@ -43,7 +43,7 @@ obj.historySize = 50
 --- Variable
 --- Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).
 ---
---- Text only. For images, see `ClipboardHistory.maxImageSize`.
+--- For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.
 --- A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.
 obj.maxItemSize = 100 * 1024
 
@@ -59,7 +59,7 @@ obj.maxImageSize = 25 * 1024 * 1024
 --- Variable
 --- Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.
 ---
---- Display only. The full text is what gets put back on the clipboard.
+--- The full text is what gets put back on the clipboard, but the chooser searches only the part shown.
 obj.labelLength = 80
 
 --- ClipboardHistory.menuItems
@@ -71,10 +71,10 @@ obj.menuItems = 30
 
 --- ClipboardHistory.saveDelay
 --- Variable
---- Seconds to wait after the last change before writing the history to `hs.settings`. Defaults to `5`.
+--- Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.
 ---
 --- `hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.
---- The cost is that entries copied in the last few seconds before a crash are lost. A clean quit or reload loses nothing.
+--- The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.
 obj.saveDelay = 5
 
 --- ClipboardHistory.chooserRows
@@ -132,8 +132,11 @@ obj.ignoredIdentifiers = {
 
 -- Internal state
 
+-- Most recent first: each { kind, at, id } plus the fields restoreEntry() lists for its kind
+obj.items = {}
+
 -- Fields rather than locals in start(): userdata whose __gc would tear down the real resource
-obj.items = {} -- most recent first: each { kind, at, id } plus the fields restoreEntry() lists for its kind
+obj.loaded = false -- items holds the saved history
 obj.paused = false
 obj.running = false
 
@@ -146,6 +149,8 @@ obj.chooser = nil
 -- What a chooser pick does: "copy" or "type"; set by show() on every open
 obj.chooserAction = "copy"
 obj.saveTimer = nil
+obj.retryTimer = nil
+obj.thumbTimer = nil
 obj.warned = {}
 
 local SETTINGS_ITEMS = "ClipboardHistory.items"
@@ -154,11 +159,18 @@ local SETTINGS_PAUSED = "ClipboardHistory.paused"
 -- Images live here as raw pasteboard bytes. Settings hold only the file name
 local IMAGE_DIR = os.getenv("HOME") .. "/Library/Application Support/Hammerspoon/ClipboardHistory"
 
--- Read in this order. TIFF comes last because NSImage always provides it
+-- Read in this order. TIFF comes last because it is the largest, and NSImage always provides it
 local IMAGE_TYPES = {
   { uti = "public.png", ext = "png" },
+  { uti = "public.jpeg", ext = "jpeg" },
+  { uti = "public.heic", ext = "heic" },
+  { uti = "com.compuserve.gif", ext = "gif" },
   { uti = "public.tiff", ext = "tiff" },
 }
+
+-- A pasteboard that is empty right after a change is read again this often, this many times
+local RETRY_SECONDS = 0.25
+local RETRY_LIMIT = 20
 
 -- Hex digest and extension. Settings are hand-editable, and the pattern keeps paths inside IMAGE_DIR
 local IMAGE_FILE_PATTERN = "^%x+%.%a+$"
@@ -195,7 +207,8 @@ local function formatAge(then_)
   if secs < 60 then return "just now" end
   if secs < 3600 then return string.format("%d min ago", math.floor(secs / 60)) end
   if secs < 86400 then return string.format("%d hr ago", math.floor(secs / 3600)) end
-  return string.format("%d days ago", math.floor(secs / 86400))
+  local days = math.floor(secs / 86400)
+  return string.format("%d day%s ago", days, days == 1 and "" or "s")
 end
 
 local function basename(path)
@@ -218,6 +231,13 @@ local function fitSize(size, max)
   return { w = math.max(1, math.floor(size.w * scale)), h = math.max(1, math.floor(size.h * scale)) }
 end
 
+-- Not hs.fs.urlFromPath, which resolves a symlink to its target, nor hs.sharing.fileURL, which re-encodes accents
+local function fileURL(path)
+  return "file://" .. path:gsub("[^%w/._~-]", function(c)
+    return string.format("%%%02X", c:byte())
+  end)
+end
+
 local function sha256(data)
   return hs.hash.new("SHA256"):append(data):finish():value()
 end
@@ -233,9 +253,8 @@ local function writeToPasteboard(item)
   elseif item.kind == "files" then
     local objects = {}
     for _, path in ipairs(item.paths) do
-      -- nil for a path that no longer exists
-      local url = hs.fs.urlFromPath(path)
-      if url then objects[#objects + 1] = { url = url } end
+      -- lstat, so a symlink counts even when its target is gone
+      if hs.fs.symlinkAttributes(path) then objects[#objects + 1] = { url = fileURL(path) } end
     end
     if #objects == 0 then return false, "the files no longer exist" end
     return hs.pasteboard.writeObjects(objects)
@@ -250,7 +269,9 @@ local function restoreEntry(item)
   if kind == "text" then
     if type(item.text) == "string" and item.text ~= "" then return { kind = "text", text = item.text } end
   elseif kind == "image" then
-    if type(item.file) ~= "string" or not item.file:match(IMAGE_FILE_PATTERN) or type(item.uti) ~= "string" then return nil end
+    if type(item.file) ~= "string" or not item.file:match(IMAGE_FILE_PATTERN) or type(item.uti) ~= "string" then
+      return nil
+    end
     local attrs = hs.fs.attributes(IMAGE_DIR .. "/" .. item.file)
     if not attrs or attrs.mode ~= "file" then return nil end
     local bytes = type(item.bytes) == "number" and item.bytes or attrs.size
@@ -345,6 +366,7 @@ function obj:upsert(entry, matches)
     table.remove(self.items)
   end
 
+  if entry.kind ~= "text" then self:warmThumbnails() end
   self:scheduleSave()
   return true
 end
@@ -359,12 +381,17 @@ function obj:recordImage(uti, ext, data)
 
   local file = sha256(data) .. "." .. ext
   local path = IMAGE_DIR .. "/" .. file
-  if not hs.fs.attributes(path) then
+  -- By size as well, so a file cut short by a crash is written again
+  if hs.fs.attributes(path, "size") ~= #data then
     local f, err = io.open(path, "wb")
     local written
     if f then
       written, err = f:write(data)
-      f:close()
+      -- The last buffered block goes out here, so a full disk can fail only now
+      local closed, closeErr = f:close()
+      if written and not closed then
+        written, err = nil, closeErr
+      end
     end
     if not written then
       -- load() accepts a partial file, and a pick then pastes a broken image
@@ -382,49 +409,78 @@ end
 -- Stores paths only. The same paths in the same order match the same entry
 function obj:recordFiles(paths)
   local key = table.concat(paths, "\n")
+  if #key > self.maxItemSize then
+    self.logger.df("skipping a copy of %d files; paths over maxItemSize", #paths)
+    return false
+  end
   return self:upsert({ kind = "files", paths = paths }, function(item)
     return item.kind == "files" and table.concat(item.paths, "\n") == key
   end)
 end
 
--- Checks files, then text, then an image. Finder also puts the file names on the pasteboard as text
+-- Files come before text because Finder also puts the file names on the pasteboard as text
 function obj:capture(contents)
-  local ok, avail = pcall(hs.pasteboard.typesAvailable)
-  if not ok or type(avail) ~= "table" then
-    self:warnOnce("typesAvailable", "hs.pasteboard.typesAvailable failed (%s); recording text only", tostring(avail))
-    avail = {}
+  local okT, types = pcall(hs.pasteboard.contentTypes)
+  if not okT or type(types) ~= "table" then
+    self:warnOnce("contentTypes", "hs.pasteboard.contentTypes failed (%s); recording text only", tostring(types))
+    types = {}
+  end
+  local present = {}
+  for _, t in ipairs(types) do
+    present[t] = true
   end
 
-  if avail.URL then
+  -- Not a copied link to a local page, whose text is what was copied: Safari writes no file URL for one, and Chromium writes the address as text
+  if present["public.file-url"] and not (contents or ""):find("^file://") then
     local okU, urls = pcall(hs.pasteboard.readURL, nil, true)
     local paths = {}
     for _, url in ipairs(okU and type(urls) == "table" and urls or {}) do
-      -- LuaSkin sets filePath on file URLs only. A remote URL goes on to the text check
+      -- LuaSkin sets filePath on file URLs only
       if type(url) == "table" and type(url.filePath) == "string" then paths[#paths + 1] = url.filePath end
     end
     if #paths > 0 then return self:recordFiles(paths) end
   end
 
-  -- Text wins over an image in a mixed copy, such as spreadsheet cells
+  local image
+  for _, t in ipairs(IMAGE_TYPES) do
+    image = image or (present[t.uti] and t)
+  end
+
+  -- Some Safari versions also write the address of a copied image as text
+  if image and present["public.url"] then
+    local okU, url = pcall(hs.pasteboard.readURL)
+    if okU and type(url) == "table" and url.url == contents then contents = nil end
+  end
+
+  -- Text wins over an image in a mixed copy, such as spreadsheet cells, even when record() refuses it as too large
   -- Rich-text copies put U+FFFC where an image is. Text of only U+FFFC and blanks goes to the image check
   local hasText = contents ~= nil and contents:gsub("\239\191\188", ""):match("%S") ~= nil
-  if hasText and self:record(contents) then return true end
+  if hasText then return self:record(contents) end
 
-  if avail.image then
-    local okT, types = pcall(hs.pasteboard.contentTypes)
-    local present = {}
-    for _, t in ipairs(okT and type(types) == "table" and types or {}) do
-      present[t] = true
-    end
-    for _, t in ipairs(IMAGE_TYPES) do
-      if present[t.uti] then
-        local okD, data = pcall(hs.pasteboard.readDataForUTI, t.uti)
-        return okD and self:recordImage(t.uti, t.ext, data) or false
-      end
-    end
-    self.logger.d("skipping an image that is not PNG or TIFF")
+  if not image then return false end
+  local okD, data = pcall(hs.pasteboard.readDataForUTI, image.uti)
+  return okD and self:recordImage(image.uti, image.ext, data) or false
+end
+
+-- Chromium clears the pasteboard, encodes an image, then writes it, and only the clear moves the change count that the watcher polls. An empty pasteboard is therefore read again for a while
+function obj:onPasteboardChange(contents, tries)
+  if self.paused then return end
+
+  local ok, types = pcall(hs.pasteboard.pasteboardTypes)
+  if ok and type(types) == "table" and #types == 0 then
+    if tries >= RETRY_LIMIT then return end
+    local count = hs.pasteboard.changeCount()
+    self.retryTimer = hs.timer.doAfter(RETRY_SECONDS, function()
+      self.retryTimer = nil
+      -- A newer copy has its own callback
+      if hs.pasteboard.changeCount() ~= count then return end
+      self:onPasteboardChange(hs.pasteboard.getContents(), tries + 1)
+    end)
+    return
   end
-  return false
+
+  if self:isIgnoredContent() then return end
+  self:capture(contents)
 end
 
 --- ClipboardHistory:clear() -> self
@@ -438,20 +494,23 @@ end
 ---  * The ClipboardHistory object
 function obj:clear()
   self.items = {}
+  self.loaded = true
   self:saveNow()
+  self:updateMenubar()
   self.logger.i("history cleared")
   return self
 end
 
 -- Persistence
 
--- Coalesce writes: hs.settings.set serialises the whole table synchronously
+-- Coalesce writes: hs.settings.set serialises the whole table synchronously. A pending save is not restarted, or steady copying would postpone it forever
 function obj:scheduleSave()
-  if self.saveTimer then self.saveTimer:stop() end
-  self.saveTimer = hs.timer.doAfter(self.saveDelay, function()
-    self.saveTimer = nil
-    self:saveNow()
-  end)
+  if not self.saveTimer then
+    self.saveTimer = hs.timer.doAfter(self.saveDelay, function()
+      self.saveTimer = nil
+      self:saveNow()
+    end)
+  end
   self:updateMenubar()
 end
 
@@ -460,6 +519,8 @@ function obj:saveNow()
     self.saveTimer:stop()
     self.saveTimer = nil
   end
+  -- Before load() there is nothing to save, and an empty list would replace the history on disk
+  if not self.loaded then return end
   -- Ids and thumbnails are per-run: load() reassigns ids and thumbFor() rebuilds thumbnails
   local plain = {}
   for i, item in ipairs(self.items) do
@@ -526,6 +587,7 @@ function obj:load()
 
   local okP, paused = pcall(hs.settings.get, SETTINGS_PAUSED)
   self.paused = (okP and paused == true) or false
+  self.loaded = true
 
   self.logger.df("loaded %d entries, paused=%s", #self.items, tostring(self.paused))
   return self
@@ -569,6 +631,23 @@ function obj:thumbFor(item)
   return item.thumb or nil
 end
 
+-- One thumbnail per tick: a full history of screenshots takes seconds to decode, and the first list to open would block for all of it
+function obj:warmThumbnails()
+  if self.thumbTimer then return end
+  self.thumbTimer = hs.timer.doEvery(0.2, function()
+    for _, item in ipairs(self.items) do
+      if item.kind ~= "text" and item.thumb == nil then
+        self:thumbFor(item)
+        -- Lua counts a decoded bitmap as a few bytes, so without this they pile up to hundreds of megabytes
+        collectgarbage()
+        return
+      end
+    end
+    self.thumbTimer:stop()
+    self.thumbTimer = nil
+  end)
+end
+
 --- ClipboardHistory:choiceList([textOnly]) -> table
 --- Method
 --- Builds the chooser's list of choices from the current history.
@@ -585,17 +664,17 @@ function obj:choiceList(textOnly)
   local out = {}
   for _, item in ipairs(self.items) do
     if not textOnly or item.kind == "text" then
-      out[#out + 1] = { text = self:label(item), subText = self:subLabel(item), image = self:thumbFor(item), id = item.id }
+      out[#out + 1] =
+        { text = self:label(item), subText = self:subLabel(item), image = self:thumbFor(item), id = item.id }
     end
   end
   if #out > 0 then return out end
 
-  -- valid = false keeps the row from dismissing the chooser when it is selected
+  -- No id, so picking the row only closes the chooser
   return {
     {
       text = textOnly and "No text entries to type" or "Clipboard history is empty",
       subText = self.paused and "Recording is paused" or "Copy something and it will show up here",
-      valid = false,
     },
   }
 end
@@ -621,7 +700,7 @@ function obj:copyById(id)
       local ok, written, reason = pcall(writeToPasteboard, item)
       if not ok or not written then
         reason = reason or "could not set the clipboard"
-        self.logger.wf("could not set the clipboard: %s", ok and reason or tostring(written))
+        self.logger.wf("could not copy the entry back: %s", ok and reason or tostring(written))
         hs.alert.show("ClipboardHistory: " .. reason)
         return false
       end
@@ -646,7 +725,7 @@ end
 --- The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.
 --- Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.
 --- Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.
---- Each character is one key event, so a large entry takes visibly long; copy those instead.
+--- Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.
 --- Text entries only. The method refuses an image or files entry with an alert.
 function obj:typeById(id)
   for _, item in ipairs(self.items) do
@@ -730,11 +809,14 @@ function obj:show(action)
   local chooser = self:ensureChooser()
   self.chooserAction = action == "type" and "type" or "copy"
   -- Set on every open, so the placeholder names the action this open takes
-  chooser:placeholderText(self.chooserAction == "type" and "Type an entry into the front app…" or "Search the clipboard history…")
+  chooser:placeholderText(
+    self.chooserAction == "type" and "Type an entry into the front app…" or "Search the clipboard history…"
+  )
   -- Static table, so the list rebuilds on open; a callback caches until refreshChoicesCallback()
   chooser:choices(self:choiceList(self.chooserAction == "type"))
   chooser:query("")
-  chooser:show()
+  -- show() on an open chooser would record the window to focus again twice and clear it only once
+  if not chooser:isVisible() then chooser:show() end
   return self
 end
 
@@ -778,8 +860,10 @@ function obj:entryItems(pick, textOnly)
       -- The id, not the index: the history can change between the menu being built and picked
       local id = item.id
       local thumb = self:thumbFor(item)
+      local title = self:label(item)
       out[#out + 1] = {
-        title = self:label(item),
+        -- hs.menubar draws a title of exactly "-" as a separator
+        title = title == "-" and "- " or title,
         -- A copy, so the cached thumbnail keeps its size
         image = thumb and thumb:copy():size(fitSize(thumb:size(), 16)) or nil,
         fn = function()
@@ -847,7 +931,9 @@ function obj:updateMenubar()
   -- Styled for the size only. Leaving the colour out is what keeps AppKit's own menubar label colour, and with it light and dark appearance for free
   local title = self.paused and self.menubarTitlePaused or self.menubarTitle
   self.menubarItem:setTitle(hs.styledtext.new(title, { font = self.menubarFont }))
-  self.menubarItem:setTooltip(self.paused and "Clipboard recording is paused" or string.format("%d clipboard entries", #self.items))
+  self.menubarItem:setTooltip(
+    self.paused and "Clipboard recording is paused" or string.format("%d clipboard entries", #self.items)
+  )
 end
 
 -- Lifecycle
@@ -873,13 +959,16 @@ function obj:start()
   hs.fs.mkdir(IMAGE_DIR)
 
   self:load()
+  self:warmThumbnails()
 
-  -- watcher.new() also starts it, so the handle is kept for stop(); contents is nil for a copy without text
-  self.watcher = hs.pasteboard.watcher.new(function(contents)
-    if self.paused then return end
-    if self:isIgnoredContent() then return end
-    self:capture(contents)
-  end)
+  if self.watcher then
+    self.watcher:start()
+  else
+    -- watcher.new() also starts it; contents is nil for a copy without text
+    self.watcher = hs.pasteboard.watcher.new(function(contents)
+      self:onPasteboardChange(contents, 0)
+    end)
+  end
 
   if not self.watcher then
     self.logger.w("could not create the pasteboard watcher; nothing will be recorded")
@@ -932,11 +1021,11 @@ function obj:stop()
   -- First, before any handle is dropped: a debounced save holds the last few copies
   self:saveNow()
 
-  if self.watcher then
-    pcall(function()
-      self.watcher:stop()
-    end)
-    self.watcher = nil
+  -- Kept for the next start(), and never stopped twice: each stop, and the finalizer, takes one off a count shared by all watchers, and at zero their timer dies
+  if self.watcher and self.watcher:running() then self.watcher:stop() end
+  for _, name in ipairs({ "retryTimer", "thumbTimer" }) do
+    if self[name] then self[name]:stop() end
+    self[name] = nil
   end
 
   if self.menubarItem then
