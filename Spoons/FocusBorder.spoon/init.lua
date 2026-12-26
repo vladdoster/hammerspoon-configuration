@@ -26,14 +26,14 @@ obj.logger = hs.logger.new("FocusBorder", "info")
 --- Variable
 --- Width in points of the band drawn outside the window frame. Defaults to `2`.
 ---
---- Baked into the canvas at build time, so assigning this does nothing to a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.
+--- The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.
 obj.borderWidth = 2
 
 --- FocusBorder.borderColor
 --- Variable
 --- Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.
 ---
---- Carries the same caveat as `FocusBorder.borderWidth`: use `FocusBorder:setColor()` to change it on a running border.
+--- Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border.
 obj.borderColor = { red = 1, green = 0, blue = 0, alpha = 0.9 }
 
 --- FocusBorder.cornerRadius
@@ -258,6 +258,9 @@ function obj:redraw(win, frame, fs)
     if not okF or not f then return self:hideBorder() end
   end
 
+  -- A failed Accessibility read is all zeros, and hs.screen.find() in isFullScreen() rewrites those to 1x1
+  if f.w <= 1 or f.h <= 1 then return self:hideBorder() end
+
   local canvas = self:ensureCanvas()
   if not canvas then return end
 
@@ -366,7 +369,7 @@ end
 
 -- Tracking the focused APPLICATION
 
--- A focus switch inside one app emits only AXFocusedWindowChanged, on the *application* element, which no other source reports: window.filter registers apps during config load, when the AX bridge is coldest, and never retries
+-- A focus switch inside one app emits only AXFocusedWindowChanged, on the *application* element, which no other source reports: window.filter registers apps during config load, when the AX bridge is coldest, and never repeats a failed observer registration
 function obj:detachApp()
   if self.appAxWatcher then
     pcall(self.appAxWatcher.stop, self.appAxWatcher)
@@ -380,7 +383,7 @@ function obj:onAppAXEvent(_, event, watcher, pid)
     pcall(watcher.stop, watcher) -- stale watcher, self-heal
     return
   end
-  if event ~= AX.focusedWindowChanged then return end
+  if event ~= AX.focusedWindowChanged and event ~= AX.mainWindowChanged then return end
 
   -- refresh(), not the element: this also fires for apps that are NOT frontmost, and following the element would move the border onto a background window
   self:refresh()
@@ -407,8 +410,8 @@ function obj:attachToApp(win)
     )
     return
   end
-  -- Only this event: hs.uielement already stops a pid's watchers when the process dies
-  local started = pcall(watcher.start, watcher, { AX.focusedWindowChanged })
+  -- Both events, because a window with native tabs takes focus without an AXFocusedWindowChanged
+  local started = pcall(watcher.start, watcher, { AX.focusedWindowChanged, AX.mainWindowChanged })
   if not started then
     pcall(watcher.stop, watcher)
     self:warnOnce("appaxstart", "could not start the application AX watcher; the border will not follow same-app focus")
@@ -470,7 +473,7 @@ function obj:onAppEvent(_, event)
   end
 end
 
--- delete(), not hide(), so no NSWindow outlives a reload; clearing lastRect forces the next redraw down the full frame() path
+-- Clearing lastRect forces the next redraw down the full frame() path
 function obj:discardCanvas()
   if self.borderCanvas then
     pcall(self.borderCanvas.delete, self.borderCanvas)
@@ -529,8 +532,9 @@ function obj:start()
     self.onFocusEvent = function(win)
       self:onWindowFocused(win)
     end
-    self.onUnfocusEvent = function()
-      self:hideBorder()
+    self.onUnfocusEvent = function(win)
+      -- The observer above can already have moved the border to the next window
+      if win:id() == self.trackedId then self:hideBorder() end
     end
     self.focusFilter:subscribe(hs.window.filter.windowFocused, self.onFocusEvent)
     self.focusFilter:subscribe(hs.window.filter.windowUnfocused, self.onUnfocusEvent)
@@ -543,6 +547,8 @@ function obj:start()
 
   if hs.spaces and hs.spaces.watcher then
     self.spaceWatcher = hs.spaces.watcher.new(function()
+      -- The canvas joins every Space, so the old window's border would follow the switch
+      self:hideBorder()
       -- Delayed, since focusedSpace() lags a switch; debounced, so a swipe costs one refresh
       self:debounce("spaceTimer", self.spaceSettle, function()
         self:refresh()
@@ -568,6 +574,9 @@ function obj:start()
 
   -- start() runs during config load, when the AX bridge is least responsive; if that first refresh() came back empty nothing would arm the observer until an app switch
   self:debounce("startTimer", self.startRetry, function()
+    -- A failed registration raises nothing, so both observers are made again
+    self:detach()
+    self:detachApp()
     self:refresh()
   end)
 
@@ -662,10 +671,10 @@ function obj:toggle(state)
   else
     self.enabled = state and true or false
   end
-  if self.enabled then
-    self:refresh()
-  else
+  if not self.enabled then
     self:hideBorder()
+  elseif self.running then
+    self:refresh()
   end
   hs.alert.show("Focus border " .. (self.enabled and "on" or "off"), 1)
   return self
