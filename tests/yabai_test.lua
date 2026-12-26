@@ -113,6 +113,107 @@ test("yabai: keys typed while a list loads are kept", function()
   equal(table.concat(ran, ", "), "move 3 to 103", "typing md3 during a slow read")
 end)
 
+test("yabai: a success that changed nothing is followed by another way", function()
+  local alerts, space, focused, runs = {}, 101, 1, 0
+  local function window(id)
+    return {
+      focus = function()
+        focused = id
+      end,
+      id = function()
+        return id
+      end,
+      title = function()
+        return "w" .. id
+      end,
+    }
+  end
+  fake.install({
+    alert = {
+      show = function(message)
+        alerts[#alerts + 1] = message
+      end,
+    },
+    screen = {
+      allScreens = function()
+        return {}
+      end,
+    },
+    spaces = {
+      moveWindowToSpace = function(_, target)
+        space = target
+        return true
+      end,
+      windowSpaces = function()
+        return { space }
+      end,
+    },
+    window = {
+      focusedWindow = function()
+        return window(focused)
+      end,
+      get = window,
+    },
+  })
+  local yabai = fake.load("Yabai")
+  function yabai.yabaiBinary()
+    return "yabai"
+  end
+  function yabai.yabaiRun(_, _, done)
+    runs = runs + 1
+    done(true)
+  end
+  function yabai.listSpaces(_, done)
+    done({ { id = 101, index = 1, number = 1 }, { id = 102, index = 2, number = 2 } })
+  end
+
+  yabai:moveWindowToSpace(7, 102)
+  fake.advance(10)
+  equal(space, 102, "Space of the window")
+  equal(alerts[#alerts], "Moved window to Desktop 2", "alert after the move")
+
+  yabai:focusWindowById(7)
+  fake.advance(10)
+  equal(focused, 7, "focused window")
+  equal(alerts[#alerts], "Focused w7", "alert after the focus")
+  equal(runs, 2, "yabai commands")
+
+  yabai:focusWindowById(8)
+  fake.advance(0.5)
+  focused = 9
+  fake.advance(10)
+  equal(focused, 9, "window the user went to meanwhile")
+end)
+
+test("yabai: a create that timed out is not issued twice", function()
+  local pressed, alerts = 0, {}
+  fake.install({
+    alert = {
+      show = function(message)
+        alerts[#alerts + 1] = message
+      end,
+    },
+  })
+  local yabai = fake.load("Yabai")
+  function yabai.yabaiRun(_, _, done)
+    done(false, nil, "no answer", true)
+  end
+  function yabai.listDisplays(_, done)
+    done({ { index = 1, name = "LEFT", screen = screen("LEFT") } })
+  end
+  function yabai.listSpaces(_, done)
+    done({ { id = 101, index = 1, number = 1 }, fromYabai = true })
+  end
+  function yabai.createViaSpaces()
+    pressed = pressed + 1
+  end
+  function yabai.updateMenubar() end
+  yabai:createSpaceOnDisplay(1)
+  fake.advance(10)
+  equal(pressed, 0, "presses in Mission Control")
+  equal(#alerts, 1, "alerts")
+end)
+
 test("yabai: the menu bar is not listed as a window", function()
   -- macOS 27 reports each strip of the menu bar as a dialog on no Space
   local spaces = { [1] = { 101 }, [2] = {}, [3] = {} }
