@@ -81,10 +81,10 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nNotes:\n * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n * A table mapping each `winId` to its `hs.window`, without the windows that only yabai reports\n\nNotes:\n * Builds a new list on every call. An open chooser or menu keeps the list it shows.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
         "name": "candidates",
         "notes": [
-          " * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.",
+          " * Builds a new list on every call. An open chooser or menu keeps the list it shows.",
           " * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.",
           " * The menubar menu passes `deep = false`, because the sweep can take seconds."
         ],
@@ -94,6 +94,7 @@
         ],
         "returns": [
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
+          " * A table mapping each `winId` to its `hs.window`, without the windows that only yabai reports",
           ""
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
@@ -269,10 +270,10 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The window must be on another Space, because the Spoon looks the id up among those windows.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
         "notes": [
-          " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
+          " * The window must be on another Space, because the Spoon looks the id up among those windows.",
           " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
         ],
         "parameters": [
@@ -931,10 +932,10 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nNotes:\n * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n * A table mapping each `winId` to its `hs.window`, without the windows that only yabai reports\n\nNotes:\n * Builds a new list on every call. An open chooser or menu keeps the list it shows.\n * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.\n * The menubar menu passes `deep = false`, because the sweep can take seconds.",
         "name": "candidates",
         "notes": [
-          " * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.",
+          " * Builds a new list on every call. An open chooser or menu keeps the list it shows.",
           " * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.",
           " * The menubar menu passes `deep = false`, because the sweep can take seconds."
         ],
@@ -944,6 +945,7 @@
         ],
         "returns": [
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
+          " * A table mapping each `winId` to its `hs.window`, without the windows that only yabai reports",
           ""
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
@@ -1143,10 +1145,10 @@
       {
         "def": "SummonWindow:summonById(winId) -> self",
         "desc": "Moves one window to the current Space by its window id.",
-        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
+        "doc": "Moves one window to the current Space by its window id.\n\nParameters:\n * winId - The window id, as returned in the `winId` field of `SummonWindow:candidates()`\n\nReturns:\n * The SummonWindow object\n\nNotes:\n * The window must be on another Space, because the Spoon looks the id up among those windows.\n * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.",
         "name": "summonById",
         "notes": [
-          " * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.",
+          " * The window must be on another Space, because the Spoon looks the id up among those windows.",
           " * Tries yabai, then `hs.spaces.moveWindowToSpace()`, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method."
         ],
         "parameters": [
