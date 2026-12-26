@@ -720,6 +720,7 @@ end
 ---
 --- Notes:
 ---  * Leaves out minimized windows unless `Yabai.showMinimized` is set.
+---  * Without yabai, also leaves out windows that are on no Space, such as the menu bar.
 function obj:listWindows(done)
   local ownPid = hs.processInfo and hs.processInfo.processID
 
@@ -748,9 +749,11 @@ function obj:listWindows(done)
     for _, win in ipairs(filter:getWindows()) do
       local okP, pid = pcall(win.pid, win)
       local minimized = select(2, pcall(win.isMinimized, win)) == true
-      if okP and pid ~= ownPid and (self.showMinimized or not minimized) then
-        local ids = select(2, pcall(hs.spaces.windowSpaces, win:id()))
-        local space = type(ids) == "table" and ids[1] and byId[ids[1]] or nil
+      local ids = select(2, pcall(hs.spaces.windowSpaces, win:id()))
+      local space = type(ids) == "table" and ids[1] and byId[ids[1]] or nil
+      -- macOS 27 reports each strip of the menu bar as a dialog on no Space
+      local listed = minimized and self.showMinimized or not minimized and space
+      if okP and pid ~= ownPid and listed then
         local okS, screen = pcall(win.screen, win)
         self.listedWindows[win:id() or 0] = win
         entries[#entries + 1] = {
