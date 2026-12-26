@@ -814,20 +814,51 @@ local function findSpace(entries, id)
   return nil
 end
 
--- Every verb ends here: nothing trusts an exit code, so the command is followed by re-reading the world until the change shows up or verifyTimeout runs out
-function obj:confirmThen(what, probe, done)
+-- Every verb ends here, once the change has been seen or verifyTimeout has run out
+function obj:settle(what, observed)
+  -- A function rather than a string where naming the thing is only possible afterwards: a window on another Space has no hs.window to ask until the focus has actually moved there
+  if type(what) == "function" then what = what(observed) end
+  if observed then
+    self.logger.f("%s took effect", what)
+    hs.alert.show(what)
+  else
+    self.logger.wf("%s was issued but never took effect", what)
+    hs.alert.show(string.format("Issued, but nothing changed\nNot confirmed: %s", what))
+  end
+  self:updateMenubar()
+end
+
+-- Nothing trusts an exit code, so the command is followed by re-reading the world until the change shows up
+function obj:confirmThen(what, probe)
   self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
-    -- A function rather than a string where naming the thing is only possible afterwards: a window on another Space has no hs.window to ask until the focus has actually moved there
-    if type(what) == "function" then what = what(observed) end
-    if observed then
-      self.logger.f("%s took effect", what)
-      hs.alert.show(what)
-    else
-      self.logger.wf("%s was issued but never took effect", what)
-      hs.alert.show(string.format("Issued, but nothing changed\nNot confirmed: %s", what))
+    self:settle(what, observed)
+  end)
+end
+
+-- Makes one change with yabai, and another way when yabai refuses or reports success and changes nothing
+-- change.task and change.what name it before and after, and change.args is nil to skip yabai
+-- change.once marks a command that must not be issued twice. One that timed out can still run
+-- change.fallback(done, why, silent) calls done(ok, why), or nothing when the user has moved on
+function obj:perform(change)
+  local function fallBack(why, silent)
+    change.fallback(function(ok, reason)
+      if not ok then return self:reportFailure(change.task, reason) end
+      self:confirmThen(change.what, change.probe)
+    end, why, silent)
+  end
+  if not change.args then return fallBack() end
+
+  self:yabaiRun(change.args, function(ok, _, why, timedOut)
+    local final = timedOut and change.once
+    if not (ok or final) then
+      self.logger.f("yabai could not %s (%s); trying another way", change.task, tostring(why))
+      return fallBack(why)
     end
-    self:updateMenubar()
-    if done then done(observed) end
+    self:pollUntil(change.probe, self.verifyTimeout, self.verifyInterval, function(observed)
+      if observed or final then return self:settle(change.what, observed) end
+      self.logger.f("yabai did not %s, but reported success; trying another way", change.task)
+      fallBack("yabai reported success and nothing changed", true)
+    end)
   end)
 end
 
@@ -859,41 +890,26 @@ function obj:focusSpaceById(id)
     local from = select(2, pcall(hs.spaces.focusedSpace))
     if from == id then return hs.alert.show(string.format("Already on %s", spaceName(entry))) end
 
-    local what = string.format("Focused %s", spaceName(entry))
-    local function probe(answer)
-      answer(select(2, pcall(hs.spaces.focusedSpace)) == id)
-    end
-    local function viaSpaces()
-      self:focusViaSpaces(id, function(ok, why)
-        if not ok then return self:reportFailure("focus " .. spaceName(entry), why) end
-        self:confirmThen(what, probe)
-      end)
-    end
-
-    if self:yabaiBinary() and not self.skipYabaiFocus then
+    self:perform({
+      task = "focus " .. spaceName(entry),
+      what = string.format("Focused %s", spaceName(entry)),
       -- The selector is a Mission Control position, so it is read fresh from the id rather than remembered from the list
-      self:yabaiRun({ "--message", "space", "--focus", tostring(entry.index) }, function(ok, _, why)
-        if not ok then
-          self.logger.f(
-            "yabai could not focus Space %d (%s). The Spoon uses Mission Control instead",
-            id,
-            tostring(why)
-          )
-          return viaSpaces()
-        end
-        -- yabai can report success and change nothing. Wait for the change before the fallback
-        self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
-          if observed then return self:confirmThen(what, probe) end
+      args = self:yabaiBinary()
+          and not self.skipYabaiFocus
+          and { "--message", "space", "--focus", tostring(entry.index) }
+        or nil,
+      probe = function(answer)
+        answer(select(2, pcall(hs.spaces.focusedSpace)) == id)
+      end,
+      fallback = function(done, _, silent)
+        if silent then
           -- The user or a newer verb has gone elsewhere meanwhile, so leave them there
           if select(2, pcall(hs.spaces.focusedSpace)) ~= from then return end
           self.skipYabaiFocus = true
-          self.logger.f("yabai focus of Space %d changed nothing. The Spoon uses Mission Control instead", id)
-          viaSpaces()
-        end)
-      end)
-    else
-      viaSpaces()
-    end
+        end
+        self:focusViaSpaces(id, done)
+      end,
+    })
   end)
   return self
 end
@@ -925,50 +941,25 @@ function obj:createSpaceOnDisplay(displayIndex)
       if not before then return self:reportFailure("read the Spaces", err2) end
       local was = #before
 
-      local what = string.format("Created a Space on %s", display.name)
-      local function probe(answer)
-        self:listSpaces(function(after)
-          answer(after ~= nil and #after > was)
-        end)
-      end
-      local function viaSpaces()
-        if not display.screen then
-          return self:reportFailure("create a Space", "no hs.screen matches display " .. tostring(displayIndex))
-        end
-        self:createViaSpaces(display.screen, function(ok, why)
-          if not ok then return self:reportFailure("create a Space on " .. display.name, why) end
-          self:confirmThen(what, probe)
-        end)
-      end
-
-      if before.fromYabai then
-        self:yabaiRun({ "--message", "space", "--create", tostring(displayIndex) }, function(ok, _, why, timedOut)
-          if ok or timedOut then
-            -- An addition that does not know this macOS accepts the command and does nothing. One that timed out can still run, so it is never issued twice
-            return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
-              if observed or timedOut then return self:confirmThen(what, probe) end
-              self.logger.f("yabai created no Space; falling back to hs.spaces")
-              viaSpaces()
-            end)
-          end
-          -- Creating a Space goes through yabai's scripting addition, which is a separate install and absent on plenty of machines that otherwise run yabai happily. A failure for want of it is no reason to stop while hs.spaces can still do the job
-          self.logger.f("yabai could not create a Space (%s); falling back to hs.spaces", tostring(why))
-          viaSpaces()
-        end)
-      else
-        viaSpaces()
-      end
+      self:perform({
+        task = "create a Space on " .. display.name,
+        what = string.format("Created a Space on %s", display.name),
+        -- Needs yabai's scripting addition, a separate install that plenty of machines with yabai lack
+        args = before.fromYabai and { "--message", "space", "--create", tostring(displayIndex) } or nil,
+        once = true,
+        probe = function(answer)
+          self:listSpaces(function(after)
+            answer(after ~= nil and #after > was)
+          end)
+        end,
+        fallback = function(done)
+          if not display.screen then return done(false, "no hs.screen matches display " .. tostring(displayIndex)) end
+          self:createViaSpaces(display.screen, done)
+        end,
+      })
     end)
   end)
   return self
-end
-
--- Fails without yabai's scripting addition, which is why every caller has a fallback behind it
-function obj:destroyViaYabai(entry, done)
-  -- The selector is a Mission Control position, so it is read fresh from the id above rather than remembered from the list
-  self:yabaiRun({ "--message", "space", "--destroy", tostring(entry.index) }, function(ok, _, err, timedOut)
-    done(ok, err, timedOut)
-  end)
 end
 
 local function axApp(bundleID)
@@ -1163,33 +1154,21 @@ function obj:deleteById(id, confirmed)
       return self:deleteById(id, true)
     end
 
-    -- Nothing here trusts an exit code: the Space is gone when it is observed to be gone
-    local function probe(answer)
-      self:listSpaces(function(after)
-        answer(after ~= nil and findSpace(after, id) == nil)
-      end)
-    end
-    local function report(ok, why)
-      if not ok then return self:reportFailure("delete " .. name, why) end
-      self:confirmThen(string.format("Deleted %s", name), probe)
-    end
-
-    if entries.fromYabai then
-      self:destroyViaYabai(entry, function(ok, why, timedOut)
-        if ok or timedOut then
-          return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
-            if observed or timedOut then return report(true) end
-            self.logger.f("yabai did not destroy Space %d; falling back to hs.spaces", entry.id)
-            self:destroyViaSpaces(entry, report)
-          end)
-        end
-        -- Querying yabai needs nothing special, but destroying a Space goes through its scripting addition, which is a separate install and absent on plenty of machines that otherwise run yabai happily. A destroy that fails for want of it is no reason to stop while hs.spaces can still do the job
-        self.logger.f("yabai could not destroy Space %d (%s); falling back to hs.spaces", entry.id, tostring(why))
-        self:destroyViaSpaces(entry, report)
-      end)
-    else
-      self:destroyViaSpaces(entry, report)
-    end
+    self:perform({
+      task = "delete " .. name,
+      what = string.format("Deleted %s", name),
+      -- Needs yabai's scripting addition, like creating a Space
+      args = entries.fromYabai and { "--message", "space", "--destroy", tostring(entry.index) } or nil,
+      once = true,
+      probe = function(answer)
+        self:listSpaces(function(after)
+          answer(after ~= nil and findSpace(after, id) == nil)
+        end)
+      end,
+      fallback = function(done)
+        self:destroyViaSpaces(entry, done)
+      end,
+    })
   end)
   return self
 end
@@ -1323,30 +1302,28 @@ function obj:focusWindowById(winId)
     return string.format("Focused %s", (title ~= nil and title ~= "") and title or "window")
   end
 
-  local function probe(answer)
+  local function focusedId()
     local focused = hs.window.focusedWindow()
-    answer(focused ~= nil and focused:id() == winId)
+    return focused and focused:id()
   end
+  local from = focusedId()
 
-  local function viaHammerspoon(why)
-    local win = self.listedWindows[winId] or hs.window.get(winId)
-    -- Not "it no longer exists": a window sitting on another Space is invisible to hs.window and perfectly alive, and only yabai can reach across to it
-    if not win then
-      return self:reportFailure("focus that window", why or "it is on another Space, which needs yabai to reach")
-    end
-    pcall(win.focus, win)
-    self:confirmThen(what, probe)
-  end
-
-  if self:yabaiBinary() then
-    self:yabaiRun({ "--message", "window", "--focus", fmtId(winId) }, function(ok, _, why)
-      if ok then return self:confirmThen(what, probe) end
-      self.logger.f("yabai could not focus window %s (%s); falling back to hs.window", fmtId(winId), tostring(why))
-      viaHammerspoon(why)
-    end)
-  else
-    viaHammerspoon()
-  end
+  self:perform({
+    task = "focus that window",
+    what = what,
+    args = self:yabaiBinary() and { "--message", "window", "--focus", fmtId(winId) } or nil,
+    probe = function(answer)
+      answer(focusedId() == winId)
+    end,
+    fallback = function(done, why, silent)
+      -- The user has gone to another window meanwhile, so leave them there
+      if silent and focusedId() ~= from then return end
+      local win = self.listedWindows[winId] or hs.window.get(winId)
+      if not win then return done(false, why or "it is closed, or only yabai can reach it") end
+      pcall(win.focus, win)
+      done(true)
+    end,
+  })
   return self
 end
 
@@ -1375,31 +1352,19 @@ function obj:moveWindowToSpace(winId, spaceId)
       local ids = select(2, pcall(hs.spaces.windowSpaces, winId))
       answer(type(ids) == "table" and hs.fnutils.contains(ids, spaceId))
     end
-    local function viaSpaces()
-      -- The value carries no information on macOS 15 and later, so it is logged and the poll below is left to have the opinion
-      local ok, why = hs.spaces.moveWindowToSpace(winId, spaceId)
-      self.logger.f("hs.spaces.moveWindowToSpace returned %s (%s)", tostring(ok), tostring(why))
-      if not ok then return self:reportFailure("move that window to " .. name, why) end
-      self:confirmThen(string.format("Moved window to %s", name), probe)
-    end
-
+    local what = string.format("Moved window to %s", name)
     local function move()
-      if self:yabaiBinary() then
-        -- Window id first, destination index after the flag
-        self:yabaiRun({ "--message", "window", fmtId(winId), "--space", tostring(target.index) }, function(ok, _, why)
-          if ok then return self:confirmThen(string.format("Moved window to %s", name), probe) end
-          -- Needs no scripting addition since yabai 7.1.25, so a refusal usually means yabai has lost track of the window
-          self.logger.f(
-            "yabai could not move window %s to Space %d (%s); falling back to hs.spaces",
-            fmtId(winId),
-            spaceId,
-            tostring(why)
-          )
-          viaSpaces()
-        end)
-      else
-        viaSpaces()
-      end
+      self:perform({
+        task = "move that window to " .. name,
+        what = what,
+        -- Window id first, destination index after the flag. Needs no scripting addition since yabai 7.1.25
+        args = self:yabaiBinary() and { "--message", "window", fmtId(winId), "--space", tostring(target.index) } or nil,
+        probe = probe,
+        fallback = function(done)
+          -- `true` carries no information on macOS 15 and later, so the check that follows decides
+          done(hs.spaces.moveWindowToSpace(winId, spaceId))
+        end,
+      })
     end
 
     local function source()
@@ -1423,7 +1388,7 @@ function obj:moveWindowToSpace(winId, spaceId)
       function(left)
         if not left then return self:reportFailure("move that window to " .. name, "it did not leave fullscreen") end
         if source().id ~= spaceId then return move() end
-        self:confirmThen(string.format("Moved window to %s", name), probe)
+        self:confirmThen(what, probe)
       end
     )
   end)
@@ -1453,44 +1418,25 @@ function obj:moveWindowToDisplay(winId, displayIndex)
     end
     if not display then return hs.alert.show("That display is no longer attached") end
 
-    local what = string.format("Sent window to %s", display.name)
-    local function probe(answer)
-      local win = self.listedWindows[winId] or hs.window.get(winId)
-      local okS, screen = pcall(function()
-        return win and win:screen()
-      end)
-      answer(okS and screen ~= nil and display.screen ~= nil and screen:getUUID() == display.screen:getUUID())
-    end
-    local function viaHammerspoon(why)
-      local win = self.listedWindows[winId] or hs.window.get(winId)
-      if not win then return self:reportFailure("send that window", why or "it is closed or on another Space") end
-      if not display.screen then
-        return self:reportFailure("send that window", "no hs.screen matches display " .. tostring(displayIndex))
-      end
-      pcall(win.moveToScreen, win, display.screen)
-      self:confirmThen(what, probe)
-    end
-
-    if self:yabaiBinary() then
-      self:yabaiRun({ "--message", "window", fmtId(winId), "--display", tostring(displayIndex) }, function(ok, _, why)
-        if ok then
-          -- macOS 27.3 rejects the move and yabai still exits 0
-          return self:pollUntil(probe, self.verifyTimeout, self.verifyInterval, function(observed)
-            if observed then return self:confirmThen(what, probe) end
-            viaHammerspoon("yabai reported success and nothing moved")
-          end)
-        end
-        self.logger.f(
-          "yabai could not send window %s to display %d (%s); falling back to hs.window",
-          fmtId(winId),
-          displayIndex,
-          tostring(why)
-        )
-        viaHammerspoon(why)
-      end)
-    else
-      viaHammerspoon()
-    end
+    local win = self.listedWindows[winId] or hs.window.get(winId)
+    self:perform({
+      task = "send that window to " .. display.name,
+      what = string.format("Sent window to %s", display.name),
+      args = self:yabaiBinary() and { "--message", "window", fmtId(winId), "--display", tostring(displayIndex) } or nil,
+      probe = function(answer)
+        win = win or hs.window.get(winId)
+        local okS, screen = pcall(function()
+          return win and win:screen()
+        end)
+        answer(okS and screen ~= nil and display.screen ~= nil and screen:getUUID() == display.screen:getUUID())
+      end,
+      fallback = function(done, why)
+        if not win then return done(false, why or "it is closed, or only yabai can reach it") end
+        if not display.screen then return done(false, "no hs.screen matches display " .. tostring(displayIndex)) end
+        pcall(win.moveToScreen, win, display.screen)
+        done(true)
+      end,
+    })
   end)
   return self
 end
