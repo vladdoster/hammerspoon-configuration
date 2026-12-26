@@ -173,6 +173,17 @@ M.styleLogs = function()
   end
 end
 
+-- hs.ipc copies every line to each hs client, and a client that was killed would make print() throw in whatever code logs next
+local function dropDeadClients()
+  local stockPrint, clients = print, hs.ipc.__registeredCLIInstances
+  print = function(...)
+    for id, client in pairs(clients) do
+      if not client._cli.remote:isValid() then clients[id] = nil end
+    end
+    return stockPrint(...)
+  end
+end
+
 M.setup = function()
   hs.console.darkMode(true)
   -- A missing font would switch the Console to a proportional one
@@ -184,6 +195,7 @@ M.setup = function()
   hs.console.consoleCommandColor({ white = 1 })
   hs.console.consoleResultColor({ red = 0.55, green = 0.8, blue = 1 })
   M.styleLogs()
+  dropDeadClients()
 end
 
 M.bindHotkeys = function(mapping)
