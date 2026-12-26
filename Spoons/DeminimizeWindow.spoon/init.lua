@@ -1,25 +1,20 @@
 -- vim: set expandtab filetype=lua shiftwidth=2 softtabstop=2 tabstop=2 textwidth=120:
 --- === DeminimizeWindow ===
 ---
---- Brings a minimized window back, onto the Space you are on rather than the one it left.
+--- Restores a minimized window onto the Space you are on, instead of the Space it was minimized
+--- from.
 ---
---- Clicking a Dock thumbnail restores a window to the Space it was minimized *from*, dragging
---- you to another desktop to go and look at it. This Spoon binds one hotkey to the obvious
---- behaviour instead: with one minimized window it restores it outright, with several it
---- opens an `hs.chooser`, with none it says so -- and the window arrives on the Space you are
---- already looking at.
+--- Clicking a window in the Dock takes you to the Space it was minimized from. This Spoon binds one
+--- hotkey that brings the window to you. It restores a single minimized window at once, opens an
+--- `hs.chooser` when there are several, and shows an alert when there are none.
 ---
---- The hard part is the *placing*, not the unminimizing. `hs.spaces.moveWindowToSpace()` has
---- done nothing since macOS 15 and returns `true` regardless, leaving yabai as the only thing
---- that can move a window between Spaces -- and yabai exits zero for commands it merely
---- accepted, so nothing here is believed on the strength of an exit code.
+--- Moving a window to another Space needs yabai since macOS 15, because
+--- `hs.spaces.moveWindowToSpace()` returns `true` there and moves nothing. Without yabai, the
+--- window reappears on the Space it was minimized from, and an alert says so.
 ---
---- One rule shapes the Spoon: **place first, reveal second, and never reveal a window you
---- could not place.** A minimized window has no presence on screen, so moving it cannot pull
---- the user anywhere, and once it is verifiably here there is nowhere else to pull them to.
---- Revealing first inverts that and fails worse, leaving the window visible somewhere the
---- user cannot see. A ladder of five strategies sits behind the rule, each verified before
---- the next is tried; `DeminimizeWindow:diagnose()` prints what every source can see.
+--- With yabai, the Spoon moves the window first and takes it out of the Dock second, which keeps
+--- you on your Space. It tries up to five methods and checks the result of each one.
+--- `DeminimizeWindow:diagnose()` prints which windows each source reports.
 
 local obj = {}
 obj.__index = obj
@@ -40,8 +35,7 @@ obj.logger = hs.logger.new("DeminimizeWindow", "info")
 --- Variable
 --- Whether yabai is used to move the restored window onto the current Space. Defaults to `true`.
 ---
---- With this off, or yabai absent, restores go through Accessibility alone, which cannot choose a Space: a window minimized elsewhere reappears there, and the Spoon says so rather than pretending it succeeded.
---- `hs.spaces.moveWindowToSpace()` is not an alternative; it has been a silent no-op since macOS 15.
+--- Without yabai, the Spoon restores a window through Accessibility, which cannot choose a Space. The window reappears on the Space it was minimized from, and an alert says so. `hs.spaces.moveWindowToSpace()` cannot help, because it has moved nothing since macOS 15.
 obj.useYabai = true
 
 --- DeminimizeWindow.yabaiPath
@@ -60,7 +54,7 @@ obj.yabaiTimeout = 1.5
 --- Variable
 --- Seconds spent confirming that a window really did land on the current Space. Defaults to `0.6`.
 ---
---- This is a confirmation window, not a delay. A move that worked is usually visible on the first poll.
+--- This is a limit, not a delay. A successful move usually shows on the first check.
 obj.placeTimeout = 0.6
 
 --- DeminimizeWindow.revealTimeout
@@ -74,14 +68,14 @@ obj.revealTimeout = 1.0
 --- Variable
 --- Seconds between checks while confirming a step. Defaults to `0.12`.
 ---
---- Each yabai poll is a subprocess, which is what sets this floor. Checks that can be answered from an `hs.window` run at a quarter of this interval, since they cost nothing but a function call.
+--- Each yabai check starts a subprocess, which limits how short this can be. Checks through `hs.window` run at a quarter of this interval.
 obj.pollInterval = 0.12
 
 --- DeminimizeWindow.ladderDeadline
 --- Variable
 --- Seconds after which a restore still in flight is abandoned outright. Defaults to `8`.
 ---
---- A backstop for the busy flag rather than a timeout anybody should reach: without it, a restore stranded by an application that never answers would leave the hotkey permanently deaf.
+--- Without this limit, an app that never answers would block every later restore.
 obj.ladderDeadline = 8
 
 --- DeminimizeWindow.skipChooserForSingle
@@ -93,23 +87,21 @@ obj.skipChooserForSingle = true
 --- Variable
 --- Whether the restored window is focused and raised once it has arrived. Defaults to `true`.
 ---
---- Reached only from success: focusing a window that never moved is what drags the user to its Space, so no failure path arrives here.
---- `yabai --deminimize` does not focus, so this is always an explicit extra step.
+--- This applies only after a successful restore. Focusing a window that did not move would take you to its Space.
 obj.focusAfterRestore = true
 
 --- DeminimizeWindow.allowRevealFirst
 --- Variable
---- Whether the reveal-first rungs of the ladder may run after placing has failed. Defaults to `true`.
+--- Whether the Spoon can take a window out of the Dock when it could not move the window first. Defaults to `true`.
 ---
---- The only rungs that can pull you to another Space, and they run only once placing has failed, when the choice is between that risk and not restoring the window at all.
---- Set to `false` for a Spoon that never risks moving you, and that occasionally does nothing instead. Without yabai this has no effect, because revealing is the only step left.
+--- This can take you to another Space, but the alternative is a window that stays minimized. Set it to `false` if you never want to be moved. It has no effect without yabai, because taking the window out of the Dock is then the only step left.
 obj.allowRevealFirst = true
 
 --- DeminimizeWindow.returnAfterSpaceChange
 --- Variable
---- Whether to send you back if restoring a window changed the Space out from under you. Defaults to `true`.
+--- Whether to take you back if a restore switched your Space. Defaults to `true`.
 ---
---- Applies only after a fully successful restore, where the window is here and being moved was therefore gratuitous. A partial success is left alone: you may well be looking at your window.
+--- This applies only when the window arrived on your Space. Otherwise you stay where you are, because the window can be there.
 --- Going back works by focusing the window, so it happens even with `DeminimizeWindow.focusAfterRestore` off.
 obj.returnAfterSpaceChange = true
 
@@ -117,37 +109,35 @@ obj.returnAfterSpaceChange = true
 --- Variable
 --- Whether to refuse to restore anything while the current Space is fullscreen. Defaults to `true`.
 ---
---- The window server will not accept a window into a native fullscreen Space, so every row of the chooser would fail on click. Refusing up front is the honest version of that.
+--- macOS does not accept a window into a fullscreen Space, so every restore would fail.
 obj.refuseFullscreenSpace = true
 
 --- DeminimizeWindow.includeHidden
 --- Variable
 --- Whether windows of hidden applications (`cmd-H`) are offered alongside minimized ones. Defaults to `false`.
 ---
---- Hiding an application and minimizing a window are different states: a hidden application's windows report `is-hidden` and not `is-minimized`, never appear in `hs.window.minimizedWindows()`, and need `hs.application:unhide()` rather than unminimizing.
---- Off by default, which is the answer to "why is the window I pressed cmd-H on not in the list". Needs yabai; without it hidden windows are never listed.
+--- Hiding an app is different from minimizing its windows, so `hs.window.minimizedWindows()` does not report them. This needs yabai. Without it, hidden windows are never listed.
 obj.includeHidden = false
 
 --- DeminimizeWindow.includeScratchpad
 --- Variable
 --- Whether yabai scratchpad windows are offered. Defaults to `false`.
 ---
---- This concerns a scratchpad window you minimized yourself: one yabai hides is ordered out rather than minimized, so it never appears here. Restoring one behind yabai's back desynchronises its bookkeeping. Use `yabai -m window --toggle <label>` for those.
+--- This covers a scratchpad window that you minimized yourself. One that yabai hides is not minimized, so it is never listed. Restoring a scratchpad window here leaves yabai with wrong information about it. Use `yabai -m window --toggle <label>` instead.
 obj.includeScratchpad = false
 
 --- DeminimizeWindow.useAccessibilitySweep
 --- Variable
 --- Whether `hs.window.minimizedWindows()` is consulted as well as yabai. Defaults to `true`.
 ---
---- The two sources answer different questions: yabai is authoritative about Spaces and window state, while Accessibility is the only one that hands back a real `hs.window`, which is what unminimizing without yabai needs.
---- Turning this off makes `DeminimizeWindow:diagnose()` show what yabai alone can do.
+--- yabai is the reliable source for Spaces and window state. Only Accessibility returns an `hs.window`, which the Spoon needs to restore a window without yabai. Turn this off to see in `DeminimizeWindow:diagnose()` what yabai reports alone.
 obj.useAccessibilitySweep = true
 
 --- DeminimizeWindow.showInMenubar
 --- Variable
 --- Whether a menubar item listing minimized windows is created. Defaults to `false`.
 ---
---- Off by default: the hotkey is the point, and most of the sibling Spoons already occupy the menu bar. Takes effect on the next `DeminimizeWindow:start()`.
+--- Takes effect on the next `DeminimizeWindow:start()`.
 obj.showInMenubar = false
 
 --- DeminimizeWindow.menubarTitle
@@ -174,7 +164,7 @@ obj.alertDuration = 1.2
 --- Variable
 --- Longest window title shown in alerts and diagnostics, in characters. Defaults to `60`.
 ---
---- Chooser rows are not truncated: it elides for itself, and a truncated row is one the search field cannot match against.
+--- Chooser rows are not truncated, because the search field matches only the text in the row.
 obj.titleMax = 60
 
 -- Internal state
@@ -417,7 +407,8 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Called from `DeminimizeWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the ladder on into a `--focus`.
+--- Notes:
+---  * `DeminimizeWindow:stop()` calls this, so that a late answer cannot continue a restore.
 function obj:abortYabai()
   local n = 0
   for job in pairs(self.yabaiTasks) do
@@ -560,8 +551,9 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Unions two sources by window id, the same `CGWindowID` in both, so the join needs no guessing. yabai is authoritative about window state and Spaces; Accessibility contributes the `hs.window` the yabai-free rungs need.
---- Either source alone yields a usable entry: a window only yabai can see is restorable by yabai only, and one only Accessibility can see cannot be placed with confidence.
+--- Notes:
+---  * Combines two sources by window id. yabai reports window state and Spaces, and Accessibility supplies the `hs.window`.
+---  * Only yabai can restore a window that Accessibility does not report. A window that yabai does not report cannot be moved with confidence.
 function obj:collect(done)
   self:currentSpace(function(space, err)
     if not space then return done(nil, nil, err or "could not determine the current Space") end
@@ -1061,8 +1053,9 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- The id must have come from a `DeminimizeWindow:collect()` pass, since everything else known about the window is looked up in the map that call builds.
---- The target Space and the window's state are re-read here rather than taken from the list, because a chooser can sit open across a Space change.
+--- Notes:
+---  * The id must come from the latest `DeminimizeWindow:collect()` call, which stores the details of each window.
+---  * Reads the current Space and the window state again, because a chooser can stay open across a Space change.
 function obj:restoreById(winId)
   local slot = self.byId[winId]
   if not slot then
@@ -1154,8 +1147,9 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- With no minimized windows this shows a brief alert, with exactly one it restores it outright, with more it opens the chooser. See `DeminimizeWindow.skipChooserForSingle`.
---- This is the method `DeminimizeWindow:bindHotkeys()` binds; pressing the hotkey while the chooser is open closes it again.
+--- Notes:
+---  * Shows an alert when nothing is minimized. Restores a single window at once, unless `DeminimizeWindow.skipChooserForSingle` is off. Opens the chooser for several windows.
+---  * The `restore` hotkey calls this. Press it while the chooser is open to close the chooser.
 function obj:restore()
   if self.chooser and self.chooser:isVisible() then return self:hide() end
 
@@ -1197,7 +1191,8 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Unlike `DeminimizeWindow:restore()` this never restores anything by itself, so it is the method to bind if you would always rather see the list first.
+--- Notes:
+---  * Unlike `DeminimizeWindow:restore()`, this never restores a window by itself. Bind it if you always want to see the list first.
 function obj:show()
   self.listGen = self.listGen + 1
   local gen = self.listGen
@@ -1292,8 +1287,9 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Deliberately starts nothing. The chooser and the menubar item both belong to `DeminimizeWindow:start()`.
---- Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing state here would strand a live chooser.
+--- Notes:
+---  * Starts nothing. The menubar item starts with `DeminimizeWindow:start()`, and the chooser is built when it first opens.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser.
 function obj:init()
   return self
 end
@@ -1308,9 +1304,10 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Calling this on an already-started Spoon restarts it cleanly.
---- Nothing polls and no timer runs while idle. The window list is built when the hotkey is pressed. With the menubar item on, a window filter also rebuilds it whenever a window is minimized, restored or closed.
---- Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.
+--- Notes:
+---  * Restarts the Spoon if it is already running.
+---  * No timer runs while the Spoon is idle. The window list is built when you press the hotkey. With the menubar item on, a window filter also rebuilds the list when a window is minimized, restored or closed.
+---  * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.
 function obj:start()
   if self.running then self:stop() end
 
@@ -1394,7 +1391,8 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Any hotkeys bound with `DeminimizeWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Any hotkeys bound with `DeminimizeWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   -- First, before any handle is dropped: a yabai command in flight would otherwise answer into a half-torn-down Spoon and walk the ladder on into a --focus
   self:abortYabai()
@@ -1446,7 +1444,8 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- For example: `spoon.DeminimizeWindow:bindHotkeys({ restore = { { "cmd", "alt", "ctrl" }, "M" } })`
+--- Notes:
+---  * For example: `spoon.DeminimizeWindow:bindHotkeys({ restore = { { "cmd", "alt", "ctrl" }, "M" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     restore = hs.fnutils.partial(self.restore, self),
@@ -1462,7 +1461,7 @@ end
 
 --- DeminimizeWindow:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -1470,8 +1469,9 @@ end
 --- Returns:
 ---  * A table with `running`, `menubar`, `chooserVisible`, `restoring`, `yabai`, `yabaiBusy`, `yabaiLastError`, `listed` and `timers` keys
 ---
---- `yabai` is the resolved binary path, or `false` when yabai is off or not installed. It says nothing about whether the yabai *service* is running; only `DeminimizeWindow:diagnose()` answers that.
---- `listed` counts the windows in the most recent list, which may be stale; the list is never reused across a press.
+--- Notes:
+---  * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `DeminimizeWindow:diagnose()` does.
+---  * `listed` counts the windows in the most recent list, which can be out of date. The next hotkey press builds a new list.
 function obj:status()
   local busy = 0
   for job in pairs(self.yabaiTasks) do
@@ -1501,8 +1501,9 @@ end
 --- Returns:
 ---  * The DeminimizeWindow object
 ---
---- Asynchronous, because it asks yabai. The report is printed to the Console when it arrives, so calling this bare from the Console is the normal way to use it.
---- The decisive line is the per-window one: a row tagged only `yabai` has no `hs.window`, so the Accessibility rungs do not apply to it, and a row tagged only `ax` cannot be placed with confidence.
+--- Notes:
+---  * Returns before the report is ready, because it waits for yabai. The report then appears in the Console.
+---  * Each window is tagged with the sources that report it. A window tagged only `yabai` cannot be restored through Accessibility, and a window tagged only `ax` cannot be moved with confidence.
 function obj:diagnose(done)
   local out = {}
   local function say(fmt, ...)

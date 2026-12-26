@@ -10,18 +10,19 @@
       {
         "def": "PinnedWindows:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nDeliberately starts nothing. The menubar item, every watcher and every timer belong to `PinnedWindows:start()`.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing `pinned` here would orphan the accessibility watchers of anything already pinned.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Starts nothing. The menubar item, the watchers and the timers start with `PinnedWindows:start()`.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan the watchers of pinned windows.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The menubar item, the watchers and the timers start with `PinnedWindows:start()`.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan the watchers of pinned windows."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Deliberately starts nothing. The menubar item, every watcher and every timer belong to `PinnedWindows:start()`.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing `pinned` here would orphan the accessibility watchers of anything already pinned."
+          ""
         ],
         "signature": "PinnedWindows:init() -> self",
         "stripped_doc": [
@@ -33,19 +34,20 @@
       {
         "def": "PinnedWindows:start() -> self",
         "desc": "Adds the menubar item and starts watching for the events that pinning depends on.",
-        "doc": "Adds the menubar item and starts watching for the events that pinning depends on.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nCalling this on an already-started Spoon restarts it cleanly.\nNo polling or focus tracking begins until the first window is pinned, so an idle session costs nothing.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Adds the menubar item and starts watching for the events that pinning depends on.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * Polling and focus tracking begin when you pin the first window.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * Polling and focus tracking begin when you pin the first window.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "No polling or focus tracking begins until the first window is pinned, so an idle session costs nothing.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "PinnedWindows:start() -> self",
         "stripped_doc": [
@@ -57,17 +59,18 @@
       {
         "def": "PinnedWindows:stop() -> self",
         "desc": "Unpins everything and removes the menubar item, every watcher and every timer.",
-        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nAny hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "PinnedWindows:stop() -> self",
         "stripped_doc": [
@@ -79,9 +82,11 @@
       {
         "def": "PinnedWindows:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for PinnedWindows.",
-        "doc": "Binds hotkeys for PinnedWindows.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * togglePin - Pin or unpin the frontmost window\n   * unpinAll - Unpin every pinned window\n\nReturns:\n * The PinnedWindows object\n\nFor example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`",
+        "doc": "Binds hotkeys for PinnedWindows.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * togglePin - Pin or unpin the frontmost window\n   * unpinAll - Unpin every pinned window\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * togglePin - Pin or unpin the frontmost window",
@@ -90,8 +95,7 @@
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`"
+          ""
         ],
         "signature": "PinnedWindows:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -143,17 +147,18 @@
       {
         "def": "PinnedWindows:diagnose([delay]) -> string",
         "desc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.",
-        "doc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.\n\nParameters:\n * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.\n\nReturns:\n * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.\n\nPass a delay and click the app covering your pinned window during it, so the measurement is taken while a DIFFERENT app is frontmost; running straight from the Console measures Hammerspoon instead. For example: `spoon.PinnedWindows:diagnose(6)`",
+        "doc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.\n\nParameters:\n * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.\n\nReturns:\n * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.\n\nNotes:\n * To measure while another app is in front, give a delay and click the app that covers your pinned window. Without a delay, Hammerspoon itself is in front. For example: `spoon.PinnedWindows:diagnose(6)`",
         "name": "diagnose",
-        "notes": [],
+        "notes": [
+          " * To measure while another app is in front, give a delay and click the app that covers your pinned window. Without a delay, Hammerspoon itself is in front. For example: `spoon.PinnedWindows:diagnose(6)`"
+        ],
         "parameters": [
           " * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.",
           ""
         ],
         "returns": [
           " * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.",
-          "",
-          "Pass a delay and click the app covering your pinned window during it, so the measurement is taken while a DIFFERENT app is frontmost; running straight from the Console measures Hammerspoon instead. For example: `spoon.PinnedWindows:diagnose(6)`"
+          ""
         ],
         "signature": "PinnedWindows:diagnose([delay]) -> string",
         "stripped_doc": [
@@ -184,8 +189,8 @@
       },
       {
         "def": "PinnedWindows:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `pinnedCount`, `polling` and `pins` keys",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `pinnedCount`, `polling` and `pins` keys",
         "name": "status",
         "notes": [],
         "parameters": [
@@ -197,7 +202,7 @@
         ],
         "signature": "PinnedWindows:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -220,17 +225,17 @@
       },
       {
         "def": "PinnedWindows.pollInterval",
-        "desc": "Seconds between safety-net enforcement passes. Defaults to `1.0`.",
-        "doc": "Seconds between safety-net enforcement passes. Defaults to `1.0`.\n\nThe poll only runs while something is pinned. An idle repeating timer defeats CPU idle states, which matters on a laptop.",
+        "desc": "Seconds between checks that every pin still holds. Defaults to `1.0`.",
+        "doc": "Seconds between checks that every pin still holds. Defaults to `1.0`.\n\nThe checks run only while something is pinned, so the Spoon uses no timer when it is idle.",
         "name": "pollInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.pollInterval",
         "stripped_doc": [
-          "Seconds between safety-net enforcement passes. Defaults to `1.0`.",
+          "Seconds between checks that every pin still holds. Defaults to `1.0`.",
           "",
-          "The poll only runs while something is pinned. An idle repeating timer defeats CPU idle states, which matters on a laptop."
+          "The checks run only while something is pinned, so the Spoon uses no timer when it is idle."
         ],
         "type": "Variable"
       },
@@ -278,22 +283,22 @@
       },
       {
         "def": "PinnedWindows.suppressEcho",
-        "desc": "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`.",
-        "doc": "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`.",
+        "desc": "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`.",
+        "doc": "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`.",
         "name": "suppressEcho",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.suppressEcho",
         "stripped_doc": [
-          "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`."
+          "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.failLimit",
         "desc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.",
-        "doc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.\n\nSome windows cannot reach the requested frame: Terminal snaps to a character grid, fixed dialogs refuse outright. On hitting this limit the current frame becomes the new target.",
+        "doc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.\n\nSome windows cannot take the saved frame: Terminal snaps to a character grid, and fixed dialogs refuse any change. At this limit, the current frame becomes the saved one.",
         "name": "failLimit",
         "notes": [],
         "parameters": [],
@@ -302,7 +307,7 @@
         "stripped_doc": [
           "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.",
           "",
-          "Some windows cannot reach the requested frame: Terminal snaps to a character grid, fixed dialogs refuse outright. On hitting this limit the current frame becomes the new target."
+          "Some windows cannot take the saved frame: Terminal snaps to a character grid, and fixed dialogs refuse any change. At this limit, the current frame becomes the saved one."
         ],
         "type": "Variable"
       },
@@ -322,43 +327,43 @@
       },
       {
         "def": "PinnedWindows.spaceSettle",
-        "desc": "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`.",
-        "doc": "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`.",
+        "desc": "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`.",
+        "doc": "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`.",
         "name": "spaceSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.spaceSettle",
         "stripped_doc": [
-          "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`."
+          "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.screenSettle",
-        "desc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
-        "doc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
+        "desc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
+        "doc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
         "name": "screenSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.screenSettle",
         "stripped_doc": [
-          "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`."
+          "Seconds to wait after a display change, which fires several events. Defaults to `1.0`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.titleMax",
-        "desc": "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`.",
-        "doc": "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`.",
+        "desc": "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`.",
+        "doc": "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`.",
         "name": "titleMax",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.titleMax",
         "stripped_doc": [
-          "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`."
+          "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`."
         ],
         "type": "Variable"
       },
@@ -379,7 +384,7 @@
       {
         "def": "PinnedWindows.floatHints",
         "desc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
-        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
+        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery title must name a toggle that the app keeps set. Do not add a one-shot action such as Window > \"Bring All to Front\". Nearly every app has that item, and the Spoon would run it when you pin a window.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
         "name": "floatHints",
         "notes": [],
         "parameters": [],
@@ -388,19 +393,19 @@
         "stripped_doc": [
           "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
           "",
-          "Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.",
+          "Every title must name a toggle that the app keeps set. Do not add a one-shot action such as Window > \"Bring All to Front\". Nearly every app has that item, and the Spoon would run it when you pin a window.",
           "Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`."
         ],
         "type": "Variable"
       }
     ],
     "desc": "A menubar item for pinning windows: always on top, locked size, locked position.",
-    "doc": "A menubar item for pinning windows: always on top, locked size, locked position.\n\nmacOS gives no public API for one app to change another app's window level, so\n\"always on top\" is emulated: whenever something else comes forward, the pinned window is\nre-raised, unless a window of the same app has the keyboard: a raise would take the keystrokes.\nSize and position are held by snapshotting the frame and restoring it.\n\nWhere an app offers its own \"always on top\" menu item, that is used instead: it is\nimplemented in-process, where macOS does allow it. See `PinnedWindows.floatHints`.",
+    "doc": "A menubar item for pinning windows: always on top, locked size, locked position.\n\nmacOS gives no public API for one app to change the window level of another, so the Spoon\nimitates \"always on top\". It raises the pinned window again whenever something else comes\nforward. It does not do this while another window of the same app has the keyboard, because a\nraise would take the keystrokes. It holds size and position by restoring the saved frame.\n\nIf an app has its own \"always on top\" menu item, the Spoon uses that instead, because an app can\nchange the level of its own windows. See `PinnedWindows.floatHints`.",
     "items": [
       {
         "def": "PinnedWindows.failLimit",
         "desc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.",
-        "doc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.\n\nSome windows cannot reach the requested frame: Terminal snaps to a character grid, fixed dialogs refuse outright. On hitting this limit the current frame becomes the new target.",
+        "doc": "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.\n\nSome windows cannot take the saved frame: Terminal snaps to a character grid, and fixed dialogs refuse any change. At this limit, the current frame becomes the saved one.",
         "name": "failLimit",
         "notes": [],
         "parameters": [],
@@ -409,7 +414,7 @@
         "stripped_doc": [
           "Consecutive failed frame restores before the Spoon stops fighting the window. Defaults to `5`.",
           "",
-          "Some windows cannot reach the requested frame: Terminal snaps to a character grid, fixed dialogs refuse outright. On hitting this limit the current frame becomes the new target."
+          "Some windows cannot take the saved frame: Terminal snaps to a character grid, and fixed dialogs refuse any change. At this limit, the current frame becomes the saved one."
         ],
         "type": "Variable"
       },
@@ -430,7 +435,7 @@
       {
         "def": "PinnedWindows.floatHints",
         "desc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
-        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
+        "doc": "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.\n\nEvery title must name a toggle that the app keeps set. Do not add a one-shot action such as Window > \"Bring All to Front\". Nearly every app has that item, and the Spoon would run it when you pin a window.\nExtend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`.",
         "name": "floatHints",
         "notes": [],
         "parameters": [],
@@ -439,7 +444,7 @@
         "stripped_doc": [
           "Lower-case menu item titles that count as an app's own \"always on top\" toggle. The whole title has to match.",
           "",
-          "Every hint must name a *toggle* the app keeps set, never a one-shot action such as Window > \"Bring All to Front\": that exists in nearly every Cocoa app, so it would match where no real toggle exists and yank every window forward again on unpin.",
+          "Every title must name a toggle that the app keeps set. Do not add a one-shot action such as Window > \"Bring All to Front\". Nearly every app has that item, and the Spoon would run it when you pin a window.",
           "Extend this list for an app whose float menu item is worded differently, e.g. `table.insert(spoon.PinnedWindows.floatHints, 1, \"pin window\")`."
         ],
         "type": "Variable"
@@ -488,17 +493,17 @@
       },
       {
         "def": "PinnedWindows.pollInterval",
-        "desc": "Seconds between safety-net enforcement passes. Defaults to `1.0`.",
-        "doc": "Seconds between safety-net enforcement passes. Defaults to `1.0`.\n\nThe poll only runs while something is pinned. An idle repeating timer defeats CPU idle states, which matters on a laptop.",
+        "desc": "Seconds between checks that every pin still holds. Defaults to `1.0`.",
+        "doc": "Seconds between checks that every pin still holds. Defaults to `1.0`.\n\nThe checks run only while something is pinned, so the Spoon uses no timer when it is idle.",
         "name": "pollInterval",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.pollInterval",
         "stripped_doc": [
-          "Seconds between safety-net enforcement passes. Defaults to `1.0`.",
+          "Seconds between checks that every pin still holds. Defaults to `1.0`.",
           "",
-          "The poll only runs while something is pinned. An idle repeating timer defeats CPU idle states, which matters on a laptop."
+          "The checks run only while something is pinned, so the Spoon uses no timer when it is idle."
         ],
         "type": "Variable"
       },
@@ -532,66 +537,68 @@
       },
       {
         "def": "PinnedWindows.screenSettle",
-        "desc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
-        "doc": "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.",
+        "desc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
+        "doc": "Seconds to wait after a display change, which fires several events. Defaults to `1.0`.",
         "name": "screenSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.screenSettle",
         "stripped_doc": [
-          "Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`."
+          "Seconds to wait after a display change, which fires several events. Defaults to `1.0`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.spaceSettle",
-        "desc": "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`.",
-        "doc": "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`.",
+        "desc": "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`.",
+        "doc": "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`.",
         "name": "spaceSettle",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.spaceSettle",
         "stripped_doc": [
-          "Seconds to let a Space-switch animation finish before re-enforcing. Defaults to `0.35`."
+          "Seconds to wait after a Space switch before checking the pins again. Defaults to `0.35`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.suppressEcho",
-        "desc": "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`.",
-        "doc": "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`.",
+        "desc": "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`.",
+        "doc": "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`.",
         "name": "suppressEcho",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.suppressEcho",
         "stripped_doc": [
-          "Seconds for which the accessibility echo of our own `setFrame` is ignored. Defaults to `0.05`."
+          "Seconds to ignore the move and resize events that the Spoon causes by restoring a frame. Defaults to `0.05`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows.titleMax",
-        "desc": "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`.",
-        "doc": "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`.",
+        "desc": "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`.",
+        "doc": "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`.",
         "name": "titleMax",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "PinnedWindows.titleMax",
         "stripped_doc": [
-          "Maximum length of a window title in the menu before it is middle-ellipsised. Defaults to `45`."
+          "Maximum length of a window title in the menu before its middle is cut out. Defaults to `45`."
         ],
         "type": "Variable"
       },
       {
         "def": "PinnedWindows:bindHotkeys(mapping) -> self",
         "desc": "Binds hotkeys for PinnedWindows.",
-        "doc": "Binds hotkeys for PinnedWindows.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * togglePin - Pin or unpin the frontmost window\n   * unpinAll - Unpin every pinned window\n\nReturns:\n * The PinnedWindows object\n\nFor example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`",
+        "doc": "Binds hotkeys for PinnedWindows.\n\nParameters:\n * mapping - A table containing hotkey modifier/key details for the following items:\n   * togglePin - Pin or unpin the frontmost window\n   * unpinAll - Unpin every pinned window\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`",
         "name": "bindHotkeys",
-        "notes": [],
+        "notes": [
+          " * For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`"
+        ],
         "parameters": [
           " * mapping - A table containing hotkey modifier/key details for the following items:",
           "   * togglePin - Pin or unpin the frontmost window",
@@ -600,8 +607,7 @@
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "For example: `spoon.PinnedWindows:bindHotkeys({ togglePin = { { \"cmd\", \"alt\", \"shift\" }, \"P\" } })`"
+          ""
         ],
         "signature": "PinnedWindows:bindHotkeys(mapping) -> self",
         "stripped_doc": [
@@ -613,17 +619,18 @@
       {
         "def": "PinnedWindows:diagnose([delay]) -> string",
         "desc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.",
-        "doc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.\n\nParameters:\n * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.\n\nReturns:\n * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.\n\nPass a delay and click the app covering your pinned window during it, so the measurement is taken while a DIFFERENT app is frontmost; running straight from the Console measures Hammerspoon instead. For example: `spoon.PinnedWindows:diagnose(6)`",
+        "doc": "Reports why always-on-top is or is not working, by measuring real window z-order before and after a raise.\n\nParameters:\n * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.\n\nReturns:\n * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.\n\nNotes:\n * To measure while another app is in front, give a delay and click the app that covers your pinned window. Without a delay, Hammerspoon itself is in front. For example: `spoon.PinnedWindows:diagnose(6)`",
         "name": "diagnose",
-        "notes": [],
+        "notes": [
+          " * To measure while another app is in front, give a delay and click the app that covers your pinned window. Without a delay, Hammerspoon itself is in front. For example: `spoon.PinnedWindows:diagnose(6)`"
+        ],
         "parameters": [
           " * delay - Optional seconds to wait before measuring. Defaults to `0`, which measures immediately.",
           ""
         ],
         "returns": [
           " * The report text when run immediately, or a short acknowledgement when a delay was given. Either way the full report is printed to the Console.",
-          "",
-          "Pass a delay and click the app covering your pinned window during it, so the measurement is taken while a DIFFERENT app is frontmost; running straight from the Console measures Hammerspoon instead. For example: `spoon.PinnedWindows:diagnose(6)`"
+          ""
         ],
         "signature": "PinnedWindows:diagnose([delay]) -> string",
         "stripped_doc": [
@@ -635,18 +642,19 @@
       {
         "def": "PinnedWindows:init() -> self",
         "desc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.",
-        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nDeliberately starts nothing. The menubar item, every watcher and every timer belong to `PinnedWindows:start()`.\nDeliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing `pinned` here would orphan the accessibility watchers of anything already pinned.",
+        "doc": "Prepares the Spoon. Called automatically by `hs.loadSpoon()`.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Starts nothing. The menubar item, the watchers and the timers start with `PinnedWindows:start()`.\n * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan the watchers of pinned windows.",
         "name": "init",
-        "notes": [],
+        "notes": [
+          " * Starts nothing. The menubar item, the watchers and the timers start with `PinnedWindows:start()`.",
+          " * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan the watchers of pinned windows."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Deliberately starts nothing. The menubar item, every watcher and every timer belong to `PinnedWindows:start()`.",
-          "Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so clearing `pinned` here would orphan the accessibility watchers of anything already pinned."
+          ""
         ],
         "signature": "PinnedWindows:init() -> self",
         "stripped_doc": [
@@ -678,19 +686,20 @@
       {
         "def": "PinnedWindows:start() -> self",
         "desc": "Adds the menubar item and starts watching for the events that pinning depends on.",
-        "doc": "Adds the menubar item and starts watching for the events that pinning depends on.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nCalling this on an already-started Spoon restarts it cleanly.\nNo polling or focus tracking begins until the first window is pinned, so an idle session costs nothing.\nWarns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.",
+        "doc": "Adds the menubar item and starts watching for the events that pinning depends on.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Restarts the Spoon if it is already running.\n * Polling and focus tracking begin when you pin the first window.\n * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.",
         "name": "start",
-        "notes": [],
+        "notes": [
+          " * Restarts the Spoon if it is already running.",
+          " * Polling and focus tracking begin when you pin the first window.",
+          " * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Calling this on an already-started Spoon restarts it cleanly.",
-          "No polling or focus tracking begins until the first window is pinned, so an idle session costs nothing.",
-          "Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it."
+          ""
         ],
         "signature": "PinnedWindows:start() -> self",
         "stripped_doc": [
@@ -701,8 +710,8 @@
       },
       {
         "def": "PinnedWindows:status() -> table",
-        "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `pinnedCount`, `polling` and `pins` keys",
+        "desc": "Returns the Spoon's current state, for use in the Hammerspoon Console.",
+        "doc": "Returns the Spoon's current state, for use in the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `pinnedCount`, `polling` and `pins` keys",
         "name": "status",
         "notes": [],
         "parameters": [
@@ -714,7 +723,7 @@
         ],
         "signature": "PinnedWindows:status() -> table",
         "stripped_doc": [
-          "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
+          "Returns the Spoon's current state, for use in the Hammerspoon Console.",
           ""
         ],
         "type": "Method"
@@ -722,17 +731,18 @@
       {
         "def": "PinnedWindows:stop() -> self",
         "desc": "Unpins everything and removes the menubar item, every watcher and every timer.",
-        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nAny hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
+        "doc": "Unpins everything and removes the menubar item, every watcher and every timer.\n\nParameters:\n * None\n\nReturns:\n * The PinnedWindows object\n\nNotes:\n * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.",
         "name": "stop",
-        "notes": [],
+        "notes": [
+          " * Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+        ],
         "parameters": [
           " * None",
           ""
         ],
         "returns": [
           " * The PinnedWindows object",
-          "",
-          "Any hotkeys bound with `PinnedWindows:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone."
+          ""
         ],
         "signature": "PinnedWindows:stop() -> self",
         "stripped_doc": [

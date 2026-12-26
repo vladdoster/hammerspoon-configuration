@@ -3,19 +3,20 @@
 ---
 --- A searchable clipboard history that survives a Hammerspoon restart.
 ---
---- Watches the pasteboard, keeps the last `ClipboardHistory.historySize` entries, and
---- offers them back through a chooser or a menubar menu. An entry is text, an image, or a set of
---- files copied in Finder. Selecting an entry puts it back on the clipboard; pasting stays a manual
---- cmd+v. A second action, `ClipboardHistory:showAndType()`, types a picked text entry into the
---- front app instead and leaves the clipboard alone.
+--- Watches the pasteboard, keeps the last `ClipboardHistory.historySize` entries, and lists them in
+--- a chooser or a menubar menu. An entry is text, an image, or a set of files copied in Finder.
+--- Picking an entry puts it back on the clipboard, and you paste it with cmd+v.
+--- `ClipboardHistory:showAndType()` types a picked text entry into the front app instead and leaves
+--- the clipboard alone.
 ---
---- The history is written to `hs.settings`, so text lands on disk in plain text. Each image goes
---- to a file under `~/Library/Application Support/Hammerspoon/ClipboardHistory/` as its raw
---- pasteboard bytes, and the file is deleted when the image leaves the history. A files entry
---- keeps only the paths. Entries marked
---- concealed or transient (see `ClipboardHistory.ignoredIdentifiers`) are never recorded, and
---- recording can be paused from the menu -- but the markers are advisory, so treat the
---- history as readable by anything that can read your home directory.
+--- The history is stored in `hs.settings` as plain text. Each image is a file under
+--- `~/Library/Application Support/Hammerspoon/ClipboardHistory/`, and the file is deleted when the
+--- image leaves the history. A files entry stores only the paths.
+---
+--- Copies marked concealed or transient are not recorded (see
+--- `ClipboardHistory.ignoredIdentifiers`), and you can pause recording from the menu. Each app
+--- decides whether to set those markers, so treat the history as readable by anything that can read
+--- your home directory.
 
 local obj = {}
 obj.__index = obj
@@ -36,7 +37,7 @@ obj.logger = hs.logger.new("ClipboardHistory", "info")
 --- Variable
 --- How many entries to keep. Defaults to `50`.
 ---
---- The whole history is serialised on every save, so this trades against how much work a save is.
+--- The whole history is written on every save, so a larger value makes each save slower.
 obj.historySize = 50
 
 --- ClipboardHistory.maxItemSize
@@ -44,7 +45,7 @@ obj.historySize = 50
 --- Bytes; a text copy larger than this is not recorded at all. Defaults to `102400` (100 KB).
 ---
 --- For a files copy, it caps the combined length of the paths. For images, see `ClipboardHistory.maxImageSize`.
---- A storage guard, not a display one: oversized entries are dropped rather than truncated. For display truncation see `ClipboardHistory.labelLength`.
+--- A larger entry is dropped, not truncated. For the length shown on screen, see `ClipboardHistory.labelLength`.
 obj.maxItemSize = 100 * 1024
 
 --- ClipboardHistory.maxImageSize
@@ -59,22 +60,23 @@ obj.maxImageSize = 25 * 1024 * 1024
 --- Variable
 --- Maximum number of characters of an entry shown in a chooser row or menu item. Defaults to `80`.
 ---
---- The full text is what gets put back on the clipboard, but the chooser searches only the part shown.
+--- Picking the entry copies the full text, but the chooser searches only the part shown.
 obj.labelLength = 80
 
 --- ClipboardHistory.menuItems
 --- Variable
 --- How many recent entries to list inline in the menubar menu. Defaults to `30`.
 ---
---- `Search…` opens the chooser over the whole history. Capped in practice by `ClipboardHistory.historySize`, and the menu is built on demand, so a larger number costs nothing per copy.
+--- `Search…` opens the chooser over the whole history. A value above `ClipboardHistory.historySize` has no effect.
 obj.menuItems = 30
 
 --- ClipboardHistory.saveDelay
 --- Variable
 --- Seconds to wait after a change before writing the history to `hs.settings`. Defaults to `5`.
 ---
---- `hs.settings.set` serialises synchronously, so writes are coalesced behind this delay and flushed by `ClipboardHistory:stop()`.
---- The cost is that entries copied in the last few seconds before a crash are lost. A quit or reload loses nothing, because `init.lua` sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.
+--- All changes made within this delay are saved together, because each save blocks Hammerspoon until it is done.
+---
+--- A crash can lose the copies made within this delay. A quit or reload does not, because `init.lua` in this repository sets `hs.shutdownCallback` to call `ClipboardHistory:stop()`.
 obj.saveDelay = 5
 
 --- ClipboardHistory.chooserRows
@@ -96,30 +98,29 @@ obj.showInMenubar = true
 --- Variable
 --- Menubar title while recording. Defaults to the SF Symbols `doc.on.clipboard` glyph.
 ---
---- SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.
---- They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.
+--- The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.
+--- To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.
 obj.menubarTitle = utf8.char(0x100243)
 
 --- ClipboardHistory.menubarTitlePaused
 --- Variable
 --- Menubar title while recording is paused. Defaults to the clipboard glyph followed by `pause.fill`.
 ---
---- Deliberately different from `ClipboardHistory.menubarTitle`, so a paused recorder is obviously off.
+--- It differs from `ClipboardHistory.menubarTitle` so that you can see when recording is paused.
 obj.menubarTitlePaused = utf8.char(0x100243) .. utf8.char(0x100286)
 
 --- ClipboardHistory.menubarFont
 --- Variable
 --- Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.
 ---
---- No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.
+--- No colour is set, so the title follows the light and dark appearance of the menubar.
 obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 
 --- ClipboardHistory.ignoredIdentifiers
 --- Variable
---- Pasteboard types that mark content as not worth remembering, from http://nspasteboard.org. An entry carrying any of these is never recorded.
+--- Pasteboard types that mark content as private or temporary, from https://nspasteboard.org. A copy that carries any of these is never recorded.
 ---
---- This is how password managers ask not to be logged.
---- Advisory only: an app that sets no marker is recorded like anything else. Use `ClipboardHistory:togglePause()` for anything sensitive from an app you do not trust to mark it.
+--- Password managers set these markers. An app that sets none is recorded like any other. Before you copy something sensitive from such an app, pause recording with `ClipboardHistory:togglePause()`.
 obj.ignoredIdentifiers = {
   ["Pasteboard generator type"] = true, -- Transient : Typinator
   ["com.agilebits.onepassword"] = true, -- Confidential : 1Password
@@ -328,8 +329,9 @@ end
 --- Returns:
 ---  * `true` if the history changed, `false` if the entry was rejected
 ---
---- Called for you by the pasteboard watcher; exposed so the history can be seeded from the Console.
---- Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.
+--- Notes:
+---  * The pasteboard watcher calls this. You can also call it from the Console to add an entry.
+---  * Rejects empty or whitespace-only text and anything larger than `ClipboardHistory.maxItemSize`.
 function obj:record(text)
   if type(text) ~= "string" then return false end
   if text:match("^%s*$") then return false end
@@ -658,8 +660,9 @@ end
 --- Returns:
 ---  * A list of `hs.chooser` choice tables
 ---
---- Each choice carries the entry's `id`, never its text: `hs.chooser` retains every choice table it is given, so the full text would hand it the whole history on every open. `ClipboardHistory:copyById()` resolves the id when a row is picked.
---- Image and files entries also carry a thumbnail.
+--- Notes:
+---  * Each choice carries the `id` of the entry instead of its text, because `hs.chooser` keeps every table it receives. `ClipboardHistory:copyById()` finds the entry by that id.
+---  * Image and files entries also carry a thumbnail.
 function obj:choiceList(textOnly)
   local out = {}
   for _, item in ipairs(self.items) do
@@ -691,9 +694,10 @@ end
 --- Returns:
 ---  * `true` if the entry was found and copied
 ---
---- Text goes back as text. An image goes back as the bytes it was copied with, under the same type, so it pastes at its original size.
---- Files go back as file URLs, so Finder pastes the files themselves. The copy skips paths that no longer exist. When no path exists, the copy fails with an alert.
---- This fires our own watcher, deliberately and with no suppression: the entry is already in the history, so the watcher takes its move-to-top path, which is the ordering wanted here.
+--- Notes:
+---  * Text goes back as text. An image goes back under its original type, so it pastes at its original size.
+---  * Files go back as file URLs, so Finder pastes the files themselves. Paths that no longer exist are skipped. If none exists, the copy fails with an alert.
+---  * The entry moves to the top of the history, unless recording is paused.
 function obj:copyById(id)
   for _, item in ipairs(self.items) do
     if item.id == id then
@@ -722,11 +726,13 @@ end
 --- Returns:
 ---  * `true` if the entry was found and typed
 ---
---- The clipboard is not touched, so the watcher does not fire and the entry keeps its place in the history.
---- Newlines arrive as Return keystrokes, which a chat or form field may treat as submit.
---- Refuses while secure input is on (a focused password field), since synthetic keys are dropped there.
---- Each character is one key event, so a large entry takes visibly long; copy those instead. Most emoji take two events, half a character each, and an app that reads each key on its own can drop them.
---- Text entries only. The method refuses an image or files entry with an alert.
+--- Notes:
+---  * Leaves the clipboard alone, so the entry keeps its place in the history.
+---  * Sends each newline as a Return key, which a chat or form field can treat as submit.
+---  * Refuses while a password field has focus, because macOS drops synthetic keys there.
+---  * Sends one key event per character, so a large entry is slow. Copy a large entry instead.
+---  * Sends most emoji as two events, and an app that reads each event on its own can drop them.
+---  * Refuses an image or files entry with an alert.
 function obj:typeById(id)
   for _, item in ipairs(self.items) do
     if item.id == id then
@@ -764,8 +770,9 @@ end
 --- Returns:
 ---  * The ClipboardHistory object
 ---
---- The watcher keeps running while paused and its callback discards what it is given, so resuming rebuilds nothing.
---- The flag is persisted, so a Spoon paused before a reload comes back paused.
+--- Notes:
+---  * Copies made while recording is paused are never added, even after you resume.
+---  * The setting survives a reload.
 function obj:togglePause()
   self.paused = not self.paused
   self:saveNow()
@@ -830,7 +837,8 @@ end
 --- Returns:
 ---  * The ClipboardHistory object
 ---
---- See `ClipboardHistory:typeById()` for what typing does and does not do.
+--- Notes:
+---  * See `ClipboardHistory:typeById()` for the limits of typing.
 function obj:showAndType()
   return self:show("type")
 end
@@ -1016,7 +1024,8 @@ end
 --- Returns:
 ---  * The ClipboardHistory object
 ---
---- Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Any hotkeys bound with `ClipboardHistory:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   -- First, before any handle is dropped: a debounced save holds the last few copies
   self:saveNow()

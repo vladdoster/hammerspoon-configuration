@@ -3,27 +3,24 @@
 ---
 --- Brings a window from another Mission Control Space to the one you are on.
 ---
---- macOS offers no way to pull a window towards you: if it is on Space 3 and you are on
---- Space 1, the only choices are to navigate away or to drag it around inside Mission
---- Control. A hotkey or menubar click here lists every window living on some other Space,
---- and picking one moves it to you without ever leaving the Space you are on.
+--- macOS has no command that pulls a window towards you. This Spoon lists the windows on your other
+--- Spaces, from a hotkey or the menubar, and moves the one you pick to the Space you are on.
 ---
---- Two hard parts. The first is *enumerating* windows that macOS Accessibility hides from a
---- process not looking at them; see `SummonWindow.deepScan`, `SummonWindow.useYabai` and
---- `SummonWindow:diagnose()`.
+--- It tries three methods in turn, and checks where the window ended up after each one:
 ---
---- The second is the move. `hs.spaces.moveWindowToSpace()` is a **silent no-op on macOS 15
---- and later** -- Apple gutted the private window server calls behind it, and the survivors
---- check that the caller owns the window or is the Dock -- and it still returns `true`
---- (Hammerspoon issue #3698, open since 2024). So a move is attempted three ways in turn and
---- every one is verified against where the window actually ended up, because all three lie:
---- yabai first, which still has a way to ask that the window server grants; the native call
---- second, kept for the day it works again; and physically dragging the window across last.
+--- 1. yabai, when it is installed.
+--- 2. `hs.spaces.moveWindowToSpace()`, which has returned `true` without moving anything since
+---    macOS 15 (Hammerspoon issue #3698).
+--- 3. A simulated drag across Spaces. In tests on macOS 27.4, the window stayed behind.
 ---
---- Fullscreen and tiled windows are never listed. They live in their own managed Space and the
---- window server refuses to move windows out of one, so listing them would only produce rows
---- that fail when clicked. Windows on another display are listed, but only yabai can bring one
---- over on macOS 15 and later, because a drag stays on one display.
+--- Without yabai, summoning therefore fails on macOS 27.4. After a failure, press the hotkey again
+--- to go to the window instead.
+---
+--- macOS can also hide windows on other Spaces from Accessibility, so the list can be incomplete.
+--- See `SummonWindow.deepScan`, `SummonWindow.useYabai` and `SummonWindow:diagnose()`.
+---
+--- Fullscreen and tiled windows are not listed, because macOS does not let them leave their Space.
+--- Windows on another display are listed, but since macOS 15 only yabai can move them.
 
 local obj = {}
 obj.__index = obj
@@ -44,30 +41,30 @@ obj.logger = hs.logger.new("SummonWindow", "info")
 --- Variable
 --- Whether to add a live `hs.window.allWindows()` sweep to the window filter's cache when building the list. Defaults to `true`.
 ---
---- The window filter only knows about Spaces it has witnessed, so after a config reload it can be blind to windows you have not visited. The sweep asks every application directly, and the two sources are unioned.
---- Set to `false` if the sweep proves slow on a machine with very many windows; the list is then limited to what the filter has learned.
+--- The window filter knows only the Spaces you have visited since the last reload. The sweep asks every app directly, and the list combines both results.
+--- Set this to `false` if the sweep is slow with very many windows. The list then shows only what the filter knows.
 obj.deepScan = true
 
 --- SummonWindow.includeMinimized
 --- Variable
 --- Whether minimized windows on other Spaces are offered. Defaults to `false`.
 ---
---- When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.
---- Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.
+--- Summoning a minimized window also takes it out of the Dock.
+--- Without yabai this needs `SummonWindow.deepScan`, because the window filter does not report minimized windows.
 obj.includeMinimized = false
 
 --- SummonWindow.useMissionControlNames
 --- Variable
 --- Whether to label Spaces with their real Mission Control names instead of ordinals. Defaults to `false`.
 ---
---- Reading them requires `hs.spaces.missionControlSpaceNames()`, which physically opens and closes Mission Control on every call -- far too intrusive per list build, so the default derives `Space N` from position instead.
+--- Reading the names opens and closes Mission Control every time a list is built. The default `Space N` is counted by position instead.
 obj.useMissionControlNames = false
 
 --- SummonWindow.focusAfterMove
 --- Variable
 --- Whether a summoned window is focused and raised once it arrives. Defaults to `true`.
 ---
---- The drag focuses the window either way, because it has to raise it to pick it up.
+--- A drag focuses the window either way, because the window has to come forward before the Spoon can pick it up.
 obj.focusAfterMove = true
 
 --- SummonWindow.chooserRows
@@ -82,9 +79,9 @@ obj.chooserWidth = 35
 
 --- SummonWindow.titleMax
 --- Variable
---- Maximum length of a window title in the menubar menu before it is middle-ellipsised. Defaults to `55`.
+--- Maximum length of a window title in the menubar menu before its middle is cut out. Defaults to `55`.
 ---
---- The chooser is not truncated; it is searchable, and its rows wrap on their own.
+--- Chooser rows are not truncated.
 obj.titleMax = 55
 
 --- SummonWindow.showInMenubar
@@ -96,85 +93,84 @@ obj.showInMenubar = true
 --- Variable
 --- Glyph shown in the menubar. Defaults to the SF Symbols `macwindow` glyph.
 ---
---- SF Symbols are reachable only as private-use codepoints rendered in the menu bar font, since `hs.image` cannot resolve them by name.
---- They are drawn from SF Pro, which is an Apple download rather than part of macOS: without it this renders as a missing-glyph box.
+--- The default needs the SF Pro font, a separate download from Apple. Without the font, a missing-glyph box appears.
+--- To use another SF Symbol, give its private-use codepoint, because `hs.image` cannot find symbols by name.
 obj.menubarTitle = utf8.char(0x1003DC)
 
 --- SummonWindow.menubarFont
 --- Variable
 --- Font for the menubar title, as `hs.styledtext` understands it. Defaults to the menu bar font at 14pt.
 ---
---- No colour is set deliberately, so AppKit's default menubar label colour applies and follows light and dark appearance on its own.
+--- No colour is set, so the title follows the light and dark appearance of the menubar.
 obj.menubarFont = { name = hs.styledtext.defaultFonts.menuBar.name, size = 14 }
 
 --- SummonWindow.useYabai
 --- Variable
 --- Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.
 ---
---- yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.
---- Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.
---- An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.
---- yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.
---- A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.
+--- yabai moves a window without using the mouse pointer. According to its changelog, version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does. Loading the addition with `sudo yabai --load-sa` needs System Integrity Protection partially disabled.
+---
+--- yabai also reports windows that Accessibility hides from Hammerspoon. Only yabai can move such a window.
+---
+--- If yabai is missing, the Spoon goes on to the next method and reports no error.
 obj.useYabai = true
 
 --- SummonWindow.yabaiPath
 --- Variable
 --- Full path to the yabai binary, or `nil` to probe the usual install locations. Defaults to `nil`.
 ---
---- `hs.task` cannot search `PATH`, and handing the search to a shell would be worse than useless: Hammerspoon inherits launchd's environment rather than your login shell's, so `command -v yabai` would miss on exactly the machines where a shell rc file put it on the path. A short list of install prefixes is probed instead.
---- Set this if yabai lives somewhere unusual. Unlike a failed probe, a path set here that is not executable is a config mistake, and is warned about once.
+--- The Spoon checks a short list of install locations, because `hs.task` cannot search `PATH`. Set this if yabai is somewhere else. If the path is not an executable file, the Console shows one warning.
 obj.yabaiPath = nil
 
 --- SummonWindow.yabaiTimeout
 --- Variable
 --- How long a single yabai invocation may run before it is killed, in seconds. Defaults to `1.5`.
 ---
---- `yabai -m ...` is a thin client over a unix socket, and every command here takes single-digit milliseconds when the server is healthy. This exists only so a wedged server cannot hold a summon open forever; reaching it means something is wrong elsewhere.
+--- A working yabai answers within milliseconds. This limit stops a hung yabai from blocking a summon.
 obj.yabaiTimeout = 1.5
 
 --- SummonWindow.yabaiVerifyTimeout
 --- Variable
---- How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.
+--- Seconds to wait for the window to arrive after yabai reports success. Defaults to `0.6`.
 ---
---- yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.
+--- yabai can report success for a move that did not happen, so the Spoon checks the window itself.
 obj.yabaiVerifyTimeout = 0.6
 
 --- SummonWindow.yabaiCacheSeconds
 --- Variable
 --- How long a yabai query result is reused before it is fetched again, in seconds. Defaults to `3`.
 ---
---- Only the window list is served from this cache, and only for the menubar menu, since `hs.menubar` demands its table synchronously. The chooser refreshes before it opens, and a move never uses a cached Space list: Mission Control indices renumber whenever a Space is created or dragged, and a stale one would not fail, it would move the window to the wrong Space.
+--- Only the menubar menu uses the stored window list, because `hs.menubar` needs its menu at once. The chooser reads a new list before it opens. A move always reads the Spaces again, because their numbers change when you create or reorder a Space.
 obj.yabaiCacheSeconds = 3
 
 --- SummonWindow.dragFallback
 --- Variable
---- Whether to physically drag a window across when neither yabai nor the window server will move it. Defaults to `true`.
+--- Whether to drag the window across when the other methods did not move it. Defaults to `true`.
 ---
---- `hs.spaces.moveWindowToSpace()` does nothing on macOS 15 and later, so without yabai this is not a fallback but the only thing that works. It is still tried last, being the only rung that borrows the pointer and slides the screen about.
---- A window can only be picked up while it is on the visible Space, so a drag is a round trip: walk to the window, take hold of its titlebar, walk back still holding it. Expect roughly a second and some Space animation.
---- Single display only. Dragging between Spaces on different screens does not work, and is refused rather than attempted.
+--- A drag switches to the Space of the window, picks the window up by its titlebar and switches back. It takes over the pointer for about a second, so it is the last method. It works on one display only.
+---
+--- In tests on macOS 27.4, the drag finished but the window stayed on its Space. Set this to `false` there to skip the Space switches.
 obj.dragFallback = true
 
 --- SummonWindow.gotoGraceSeconds
 --- Variable
---- How long the offer to jump to an unmovable window's Space stays open, in seconds. Defaults to `4`.
+--- Seconds during which you can go to a window that could not be moved. Defaults to `4`.
 ---
---- When a window cannot be moved, pressing the hotkey again within this window of time goes to that Space instead of reopening the chooser. Doing nothing lets the offer lapse, so the hotkey never does something surprising later.
+--- After a failed summon, press the hotkey again within this time to go to the window. Later presses open the chooser as usual.
 obj.gotoGraceSeconds = 4
 
 --- SummonWindow.useFnModifier
 --- Variable
 --- Whether the synthetic Space-switch arrows carry the `fn` modifier. Defaults to `true`.
 ---
---- Real arrow keys set `NSEventModifierFlagFunction`, and the macOS matcher for "Move left/right a space" checks the whole modifier mask, so a synthetic ctrl+arrow without `fn` is silently ignored on some systems. Turn this off only if Space switches start firing twice.
+--- Real arrow keys set `NSEventModifierFlagFunction`. On some systems, macOS ignores a synthetic ctrl+arrow without it. Turn this off only if each press switches two Spaces.
 obj.useFnModifier = true
 
 --- SummonWindow.dragTiming
 --- Variable
 --- Delays in seconds between the stages of a drag.
 ---
---- Hand-tuned against a gesture macOS never intended to be synthesised. Raise `hopTimeout` first if Space traversal is unreliable on a slow machine, then `preRelease` if windows are dropped before they land.
+--- If switching Spaces is unreliable on a slow machine, raise `hopTimeout` first. If the window is dropped too early, raise `preRelease`. Keys left out keep their defaults.
 obj.dragTiming = {
   warpSettle = 0.03, -- cursor warp emits no event, so give listeners a moment to notice
   raiseSettle = 0.12, -- after raise()/focus(), before the frame can be trusted
@@ -339,8 +335,9 @@ end
 --- Returns:
 ---  * `true` if the window is on that Space, `false` if it is not or cannot be determined
 ---
---- The Spoon's only source of truth about whether a move worked. `hs.spaces.moveWindowToSpace()` returns `true` unconditionally and cannot check what the window server did, so its result is ignored in favour of asking where the window ended up.
---- Only meaningful once a move has settled: during a drag the window server does not commit until the mouse button is released, so this reports the *old* Space right up until the drop.
+--- Notes:
+---  * The Spoon uses this to check every move, because `hs.spaces.moveWindowToSpace()` returns `true` even when nothing moved.
+---  * Call it after a move has finished. During a drag, it reports the old Space until the mouse button is released.
 function obj:windowIsOn(win, spaceId)
   local spaces = self:spacesFor(win)
   if not spaces then return false end
@@ -583,7 +580,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Called from `SummonWindow:stop()`. Each job is marked settled *before* its process is signalled: terminating a task causes a completion callback rather than cancelling one, so without the flag a config reload would answer into a half-torn-down Spoon and walk the move ladder on into a drag nobody asked for.
+--- Notes:
+---  * `SummonWindow:stop()` calls this, so that a late answer cannot continue a summon.
 function obj:abortYabai()
   local n = 0
   for job in pairs(self.yabaiTasks) do
@@ -690,7 +688,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- When yabai is off or not installed, `done` is called immediately and synchronously with `false`, which keeps every caller's behaviour identical to what it was before yabai existed.
+--- Notes:
+---  * When yabai is off or not installed, `done` is called at once with `false`.
 function obj:refreshYabai(force, done)
   done = done or function() end
   if not self:yabaiBinary() then
@@ -918,9 +917,10 @@ end
 --- Returns:
 ---  * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys
 ---
---- Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.
---- The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.
---- The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.
+--- Notes:
+---  * Builds a new list on every call, and stores the windows that `SummonWindow:summonById()` looks up.
+---  * Uses the last stored yabai list, then refreshes it for the next call. `SummonWindow:show()` refreshes the list first. The menubar menu does not, so a new window can be missing the first time you open the menu.
+---  * The menubar menu passes `deep = false`, because the sweep can take seconds.
 function obj:candidates(opts)
   local current = self:currentSpace()
   if not current then return {} end
@@ -1182,7 +1182,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Called from `SummonWindow:stop()`. A config reload part-way through a drag would otherwise collect the timers that hold the sequence together and leave the button down with nothing left to release it.
+--- Notes:
+---  * `SummonWindow:stop()` calls this, because a reload during a drag would otherwise leave the mouse button pressed.
 function obj:abortDrag()
   local job = self.dragJob
   if job and not job.finished then
@@ -1423,8 +1424,9 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Deliberately starts nothing. The menubar item, the chooser and the window filter all belong to `SummonWindow:start()`.
---- It is also deliberately empty rather than re-initialising state. The declarations above already run on a freshly loaded object, and `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load -- so clearing state here would strand a chooser or menubar item that is already live.
+--- Notes:
+---  * Starts nothing. The menubar item and the window filter start with `SummonWindow:start()`, and the chooser is built when it first opens.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live chooser or menubar item.
 function obj:init()
   return self
 end
@@ -1439,9 +1441,10 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Calling this on an already-started Spoon restarts it cleanly.
---- Nothing polls and no timer runs. The window list is built on demand, when the chooser opens or the menu is pulled down.
---- Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.
+--- Notes:
+---  * Restarts the Spoon if it is already running.
+---  * No timer runs while the Spoon is idle. The window list is built when the chooser or the menu opens.
+---  * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.
 function obj:start()
   if self.running then self:stop() end
 
@@ -1511,7 +1514,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Any hotkeys bound with `SummonWindow:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   -- First, before any handle is dropped: a drag holds a mouse button whose release timers are about to become unreachable, and a yabai command would answer into a half-torn-down Spoon
   self:abortDrag()
@@ -1558,7 +1562,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- For example: `spoon.SummonWindow:bindHotkeys({ summon = { { "cmd", "alt", "shift" }, "S" } })`
+--- Notes:
+---  * For example: `spoon.SummonWindow:bindHotkeys({ summon = { { "cmd", "alt", "shift" }, "S" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     summon = hs.fnutils.partial(self.toggle, self),
@@ -1579,8 +1584,9 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- Refuses to open while you are on a fullscreen Space, because the window server will not accept a window moved into one.
---- When yabai is in use the chooser opens a few milliseconds late, because it waits for a current window list rather than showing a cached one. Without yabai it opens synchronously, exactly as it always did.
+--- Notes:
+---  * Refuses to open on a fullscreen Space, because macOS does not accept a window into one.
+---  * With yabai, the chooser opens after a short wait for a new window list.
 function obj:show()
   local target, why = self:summonableSpace()
   if not target then
@@ -1617,7 +1623,7 @@ end
 
 --- SummonWindow:toggle() -> self
 --- Method
---- Opens the chooser, or closes it if it is already open. This is what the hotkey is bound to.
+--- Opens the chooser, or closes it if it is already open. The `summon` hotkey calls this.
 ---
 --- Parameters:
 ---  * None
@@ -1625,7 +1631,8 @@ end
 --- Returns:
 ---  * The SummonWindow object
 ---
---- If the last summon failed and left an offer to jump to that window's Space, pressing the hotkey again within `SummonWindow.gotoGraceSeconds` takes the offer instead of reopening the chooser. The offer is consumed either way, so a third press behaves normally.
+--- Notes:
+---  * After a failed summon, a second press within `SummonWindow.gotoGraceSeconds` goes to the window instead of opening the chooser. This works once per failed summon.
 function obj:toggle()
   if self.chooser and self.chooser:isVisible() then return self:hide() end
   -- Checked first: the "press again to go there" half must win over reopening the chooser
@@ -1738,8 +1745,9 @@ local ENGINES = {
 --- Returns:
 ---  * The SummonWindow object
 ---
---- The id must have come from a `SummonWindow:candidates()` pass, since everything known about the window is looked up in the maps that call builds. Windows on other Spaces cannot be recovered from an id alone.
---- Tries every rung of the move ladder in turn -- yabai, then the native window server call, then dragging -- stopping at the first one whose result can be *verified*. A window only yabai could see has no `hs.window` behind it, so for that window the ladder is one rung long.
+--- Notes:
+---  * The id must come from the latest `SummonWindow:candidates()` call, because a window on another Space cannot be found by its id alone.
+---  * Tries yabai, then `hs.spaces.moveWindowToSpace()`, then a drag, and stops when the window has arrived. For a window that only yabai reports, yabai is the only method.
 function obj:summonById(winId)
   -- lastEntries is the authority, since a yabai-only window has a description and no hs.window
   local entry = self.lastEntries[winId]
@@ -1867,7 +1875,7 @@ end
 
 --- SummonWindow:diagnose() -> string
 --- Method
---- Reports what each window source can actually see, and why any given window is or is not offered.
+--- Reports which windows each source finds, and why a window is or is not listed.
 ---
 --- Parameters:
 ---  * None
@@ -1875,8 +1883,9 @@ end
 --- Returns:
 ---  * The report text, which is also printed to the Console
 ---
---- Run this first if the list comes up empty. The line that matters is the per-source count of windows found on *other* Spaces: if both sources report zero while windows plainly exist elsewhere, macOS is hiding them from Accessibility and no amount of filtering will help.
---- Each listed window is tagged with the source that found it -- `filter`, `ax`, or both -- which shows whether `SummonWindow.deepScan` is earning its keep on this machine.
+--- Notes:
+---  * Run this first if the list is empty. Compare the number of windows that each source finds on other Spaces. If every source reports zero although such windows exist, macOS hides them from Accessibility.
+---  * Each window is tagged with the sources that found it: `filter`, `ax` or `yabai`. If no window is tagged only `ax`, you can turn off `SummonWindow.deepScan`.
 function obj:diagnose()
   local out = {}
   local function say(fmt, ...)
@@ -2082,7 +2091,7 @@ end
 
 --- SummonWindow:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -2090,7 +2099,8 @@ end
 --- Returns:
 ---  * A table with `running`, `menubar`, `chooserVisible`, `currentSpace`, `summonable`, `dragging`, `yabai`, `yabaiBusy` and `pendingGoto` keys
 ---
---- `yabai` is the resolved binary path, or `false` when yabai is switched off or not installed. It says nothing about whether the yabai *service* is running -- only `SummonWindow:diagnose()` answers that.
+--- Notes:
+---  * `yabai` is the path of the binary, or `false` when yabai is off or not installed. It does not say whether the yabai service is running. `SummonWindow:diagnose()` does.
 function obj:status()
   local busy, offer = 0, self.pendingGoto
   if offer and hs.timer.secondsSinceEpoch() - offer.at > self.gotoGraceSeconds then offer = nil end

@@ -3,9 +3,9 @@
 ---
 --- Steps the default output device's volume from a hotkey, with an on-screen readout.
 ---
---- The readout is a single canvas, built once and then only re-textured, so holding the key down
---- costs one attribute write per repeat rather than a new window. It is the Spoon's own canvas
---- rather than an `hs.alert`, so it never disturbs messages other Spoons have put on screen.
+--- The readout is one canvas that is built once and updated in place, so a held key does not create
+--- a window for each repeat. It is separate from `hs.alert`, so messages from other Spoons stay on
+--- screen.
 
 local obj = {}
 obj.__index = obj
@@ -31,14 +31,16 @@ obj.increment = 2
 --- Variable
 --- Seconds the readout stays up after you stop adjusting. Defaults to `0.75`.
 ---
---- The countdown restarts on every change, from a held key's repeats and from separate presses alike, so a burst of adjustments shows one continuous readout. Read it as "how long after the LAST change", not "how long each change is shown": a value shorter than the gap between deliberate presses makes the readout drop out mid-adjustment.
+--- Every change restarts the countdown, so a burst of changes shows one continuous readout. If this is shorter than the gap between your key presses, the readout disappears between them.
 obj.hudDuration = 0.75
 
 --- VolumeControl.resyncAfter
 --- Variable
 --- Seconds after which the next step re-reads the device instead of trusting its own target. Defaults to `1`.
 ---
---- During a ramp the Spoon steps its own figure, which keeps the increments even on hardware that quantises volume to its own steps and reads back something other than what was written. Once you pause for longer than this, the device is authoritative again, so changes made with the media keys or in System Settings are picked up.
+--- Between steps, the Spoon counts from the level it last set. This keeps the steps even on a device that rounds the volume to its own steps.
+---
+--- After this many seconds without a step, the Spoon reads the device again. That picks up changes from the media keys or System Settings. It also reads the device again when the default output changes.
 obj.resyncAfter = 1
 
 --- VolumeControl.muteAtZero
@@ -50,7 +52,7 @@ obj.muteAtZero = true
 --- Variable
 --- Appearance of the readout, mirroring `hs.alert.defaultStyle` so it looks like the alert it replaces.
 ---
---- Baked into the canvas at build time. Change it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.
+--- Read when the readout is built. Set it before `VolumeControl:start()`, or call `VolumeControl:rebuild()` afterwards.
 --- Keys left out keep their defaults.
 obj.hudStyle = {
   strokeWidth = 2,
@@ -263,7 +265,8 @@ end
 --- Returns:
 ---  * The VolumeControl object
 ---
---- Reads the device once per call. Within `VolumeControl.resyncAfter` seconds of the previous step it starts from its own figure rather than re-reading, which keeps a held ramp even.
+--- Notes:
+---  * Within `VolumeControl.resyncAfter` seconds of the previous step, this counts from the level it last set and does not read the device.
 function obj:step(delta)
   local device = hs.audiodevice.defaultOutputDevice()
   if not device then
@@ -334,8 +337,9 @@ end
 --- Returns:
 ---  * The VolumeControl object
 ---
---- Deliberately starts nothing. The canvas is built lazily on the first volume change.
---- Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under a live canvas.
+--- Notes:
+---  * Starts nothing. The readout is built on the first volume change.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan a live canvas.
 function obj:init()
   return self
 end
@@ -366,7 +370,9 @@ end
 --- Returns:
 ---  * The VolumeControl object
 ---
---- Safe to call more than once. Unlike the other Spoons here, this one disables its hotkeys rather than leaving them live, since a volume key that still changed the volume would mean `stop()` had stopped nothing. The bindings survive, so `start()` brings them back; use `VolumeControl:unbindHotkeys()` to remove them outright.
+--- Notes:
+---  * Safe to call more than once.
+---  * The hotkeys do nothing until you call `VolumeControl:start()` again. To remove them, use `VolumeControl:unbindHotkeys()`.
 function obj:stop()
   self.running = false
   self:setHotkeysEnabled(false)
@@ -401,9 +407,10 @@ end
 --- Returns:
 ---  * The VolumeControl object
 ---
---- For example: `spoon.VolumeControl:bindHotkeys({ up = { { "cmd", "alt", "ctrl" }, "Up" } })`
---- The keys stay disarmed until `VolumeControl:start()`.
---- Created with `hs.hotkey.new` rather than `hs.spoons.bindHotkeysToSpec`, which cannot set a `repeatfn`. Each key gets the same function for the press and for its repeats, so holding the key ramps the volume instead of moving it one step.
+--- Notes:
+---  * For example: `spoon.VolumeControl:bindHotkeys({ up = { { "cmd", "alt", "ctrl" }, "Up" } })`
+---  * The keys do nothing until `VolumeControl:start()`.
+---  * Holding a key repeats the step.
 function obj:bindHotkeys(mapping)
   self:unbindHotkeys()
 
@@ -453,7 +460,7 @@ end
 
 --- VolumeControl:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -461,7 +468,8 @@ end
 --- Returns:
 ---  * A table with `running`, `device`, `volume`, `muted`, `target`, `targetAge`, `shown` and `hotkeys` keys
 ---
---- `target` is the level this Spoon last set and `targetAge` how long ago; once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step re-reads `volume` from the device instead.
+--- Notes:
+---  * `target` is the level this Spoon last set, and `targetAge` is the number of seconds since then. Once `targetAge` exceeds `VolumeControl.resyncAfter`, the next step reads the device again.
 function obj:status()
   local device = hs.audiodevice.defaultOutputDevice()
   return {

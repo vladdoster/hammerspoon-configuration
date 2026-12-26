@@ -3,9 +3,8 @@
 ---
 --- Draws a red border around the focused window, hidden while that window is fullscreen.
 ---
---- The border occupies a band just OUTSIDE the window frame, so it never covers the window's
---- own content -- the trade-off being that it is clipped where a window sits flush against a
---- screen edge.
+--- The border is drawn just outside the window frame, so it never covers the content of the window.
+--- Where a window touches the edge of the screen, that side of the border is cut off.
 
 local obj = {}
 obj.__index = obj
@@ -26,22 +25,22 @@ obj.logger = hs.logger.new("FocusBorder", "info")
 --- Variable
 --- Width in points of the band drawn outside the window frame. Defaults to `2`.
 ---
---- The stroke is baked into the canvas at build time, so assigning this misdraws a border already on screen. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds.
+--- The width is fixed when the border is built. Set it before `FocusBorder:start()`, or use `FocusBorder:setWidth()`, which rebuilds the border.
 obj.borderWidth = 2
 
 --- FocusBorder.borderColor
 --- Variable
 --- Border colour, as any table `hs.drawing.color` understands. Defaults to red at 90% alpha.
 ---
---- Also baked in at build time: use `FocusBorder:setColor()` to change it on a running border.
+--- The colour is also fixed when the border is built. Use `FocusBorder:setColor()` to change it on a running border.
 obj.borderColor = { red = 1, green = 0, blue = 0, alpha = 0.9 }
 
 --- FocusBorder.cornerRadius
 --- Variable
---- The WINDOW's own corner rounding in points, not the border's. Defaults to `14`.
+--- Corner rounding of the window itself, in points. Defaults to `14`.
 ---
---- No API exposes the real figure, so this is meant to be eyeballed: too small and the border cuts across the corners, too large and it bulges past them. macOS 26 rounds them more than earlier releases.
---- The radius drawn is derived from this and `FocusBorder.borderWidth` at build time; use `FocusBorder:setCornerRadius()` to change it on a running border.
+--- No API reports the real value, so match it by eye. If it is too small, the border cuts across the corners. If it is too large, the border bulges past them. macOS 26 rounds the corners more than earlier releases.
+--- The radius of the border is computed from this and `FocusBorder.borderWidth`. Use `FocusBorder:setCornerRadius()` to change it on a running border.
 obj.cornerRadius = 14
 
 --- FocusBorder.fullscreenSettle
@@ -51,26 +50,26 @@ obj.fullscreenSettle = 0.6
 
 --- FocusBorder.spaceSettle
 --- Variable
---- Seconds to wait after a Space switch before re-deriving the focused window. Defaults to `0.35`.
+--- Seconds to wait after a Space switch before reading the focused window again. Defaults to `0.35`.
 ---
 --- Immediately after a switch, `hs.spaces.focusedSpace()` still reports the old Space.
 obj.spaceSettle = 0.35
 
 --- FocusBorder.screenSettle
 --- Variable
---- Seconds to debounce display reconfiguration, which fires several events. Defaults to `1.0`.
+--- Seconds to wait after a display change, which fires several events. Defaults to `1.0`.
 obj.screenSettle = 1.0
 
 --- FocusBorder.appSettle
 --- Variable
---- Seconds to let macOS settle on a focused window after an application change. Defaults to `0.15`.
+--- Seconds to wait after an app switch before reading the focused window. Defaults to `0.15`.
 obj.appSettle = 0.15
 
 --- FocusBorder.startRetry
 --- Variable
---- Seconds after `start()` at which the focused window is re-derived once. Defaults to `1.0`.
+--- Seconds after `FocusBorder:start()` at which the Spoon reads the focused window once more. Defaults to `1.0`.
 ---
---- `start()` runs while the config is still loading, when the accessibility bridge is least responsive. This retry keeps a cold start from leaving the border stuck until the next app switch.
+--- `FocusBorder:start()` runs while the config still loads, when Accessibility can be slow to answer. Without this second read, the border could stay missing until the next app switch.
 obj.startRetry = 1.0
 
 --- FocusBorder.fullTolerance
@@ -500,8 +499,9 @@ end
 --- Returns:
 ---  * The FocusBorder object
 ---
---- Deliberately starts nothing. Every watcher and timer belongs to `FocusBorder:start()`, and the canvas is built lazily on the first redraw.
---- Deliberately empty rather than re-initialising state: `hs.loadSpoon()` reaches `init()` through `require()`, which returns a cached object on a second load, so resetting here would clear state out from under running watchers.
+--- Notes:
+---  * Starts nothing. The watchers and timers start with `FocusBorder:start()`, and the border is built when it is first drawn.
+---  * Does not reset state. `hs.loadSpoon()` returns a cached object on a second load, so a reset here would orphan running watchers.
 function obj:init()
   return self
 end
@@ -516,8 +516,9 @@ end
 --- Returns:
 ---  * The FocusBorder object
 ---
---- Calling this on an already-started Spoon restarts it cleanly.
---- Warns via `hs.alert` if Accessibility permission has not been granted, since nothing works without it.
+--- Notes:
+---  * Restarts the Spoon if it is already running.
+---  * Shows an alert if Accessibility permission is missing, because the Spoon cannot work without it.
 function obj:start()
   if self.running then self:stop() end
 
@@ -594,7 +595,8 @@ end
 --- Returns:
 ---  * The FocusBorder object
 ---
---- Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
+--- Notes:
+---  * Any hotkeys bound with `FocusBorder:bindHotkeys()` stay bound; rebind or delete them separately if you want them gone.
 function obj:stop()
   self:detach()
   self:detachApp()
@@ -640,12 +642,13 @@ end
 ---
 --- Parameters:
 ---  * mapping - A table containing hotkey modifier/key details for the following items:
----    * toggle - Show or hide the border without tearing the watchers down
+---    * toggle - Show or hide the border without stopping the Spoon
 ---
 --- Returns:
 ---  * The FocusBorder object
 ---
---- For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { "cmd", "alt", "shift" }, "B" } })`
+--- Notes:
+---  * For example: `spoon.FocusBorder:bindHotkeys({ toggle = { { "cmd", "alt", "shift" }, "B" } })`
 function obj:bindHotkeys(mapping)
   local spec = {
     toggle = hs.fnutils.partial(self.toggle, self),
@@ -658,7 +661,7 @@ end
 
 --- FocusBorder:toggle([state]) -> self
 --- Method
---- Shows or hides the border without tearing the watchers down.
+--- Shows or hides the border without stopping the Spoon.
 ---
 --- Parameters:
 ---  * state - An optional boolean. `true` shows the border, `false` hides it. If omitted, the current state is flipped.
@@ -723,7 +726,8 @@ end
 --- Returns:
 ---  * The FocusBorder object
 ---
---- This is the one setting meant to be eyeballed against your macOS version, so it exists mainly to let you try values from the Console without reloading.
+--- Notes:
+---  * Lets you try values from the Console without a reload.
 function obj:setCornerRadius(radius)
   radius = tonumber(radius)
   if not radius or radius <= 0 then return self end
@@ -734,7 +738,7 @@ end
 
 --- FocusBorder:status() -> table
 --- Method
---- Returns the Spoon's current state, for poking at from the Hammerspoon Console.
+--- Returns the Spoon's current state, for use in the Hammerspoon Console.
 ---
 --- Parameters:
 ---  * None
@@ -742,7 +746,8 @@ end
 --- Returns:
 ---  * A table with `running`, `enabled`, `trackedId`, `tracking`, `trackingApp`, `appPid`, `fullScreen` and `borderWidth` keys
 ---
---- `trackingApp` being false while `running` is true is the signature of the same-app focus stall: the application observer is what makes a window switch inside one app visible.
+--- Notes:
+---  * If `trackingApp` is false while `running` is true, the border does not follow a switch between two windows of the same app.
 function obj:status()
   return {
     running = self.running,
