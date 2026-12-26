@@ -79,7 +79,7 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current; the menubar menu can be up to `SummonWindow.yabaiCacheSeconds` behind.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
         "name": "candidates",
         "notes": [],
         "parameters": [
@@ -90,7 +90,7 @@
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
           "",
           "Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.",
-          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current; the menubar menu can be up to `SummonWindow.yabaiCacheSeconds` behind.",
+          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.",
           "The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep."
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
@@ -383,7 +383,7 @@
       {
         "def": "SummonWindow.includeMinimized",
         "desc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
-        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nDepends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only source that reports minimized windows.",
+        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nWithout yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.",
         "name": "includeMinimized",
         "notes": [],
         "parameters": [],
@@ -393,7 +393,7 @@
           "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
           "",
           "When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.",
-          "Depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only source that reports minimized windows."
+          "Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows."
         ],
         "type": "Variable"
       },
@@ -416,14 +416,16 @@
       {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nThe drag focuses the window either way, because it has to raise it to pick it up.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.focusAfterMove",
         "stripped_doc": [
-          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`."
+          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
+          "",
+          "The drag focuses the window either way, because it has to raise it to pick it up."
         ],
         "type": "Variable"
       },
@@ -521,7 +523,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse, because its scripting addition is injected into Dock.app, one of the few processes the window server still trusts with the request.\nThat injection needs System Integrity Protection partially disabled and the addition loaded (`sudo yabai --load-sa`), so it can never be the only strategy. An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.\nVersion 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.\nAn absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -530,8 +532,9 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse, because its scripting addition is injected into Dock.app, one of the few processes the window server still trusts with the request.",
-          "That injection needs System Integrity Protection partially disabled and the addition loaded (`sudo yabai --load-sa`), so it can never be the only strategy. An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
+          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.",
+          "Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.",
+          "An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
           "yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.",
           "A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window."
         ],
@@ -573,7 +576,7 @@
       {
         "def": "SummonWindow.yabaiVerifyTimeout",
         "desc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
-        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved: on recent macOS builds the scripting addition can be loaded, report success and do nothing. The move is verified exactly as the other two rungs are.",
+        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.",
         "name": "yabaiVerifyTimeout",
         "notes": [],
         "parameters": [],
@@ -582,7 +585,7 @@
         "stripped_doc": [
           "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
           "",
-          "yabai exiting zero means the command was accepted, not that the window moved: on recent macOS builds the scripting addition can be loaded, report success and do nothing. The move is verified exactly as the other two rungs are."
+          "yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are."
         ],
         "type": "Variable"
       },
@@ -670,7 +673,7 @@
       }
     ],
     "desc": "Brings a window from another Mission Control Space to the one you are on.",
-    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS offers no way to pull a window towards you: if it is on Space 3 and you are on\nSpace 1, the only choices are to navigate away or to drag it around inside Mission\nControl. A hotkey or menubar click here lists every window living on some other Space,\nand picking one moves it to you without ever leaving the Space you are on.\n\nTwo hard parts. The first is *enumerating* windows that macOS Accessibility hides from a\nprocess not looking at them; see `SummonWindow.deepScan`, `SummonWindow.useYabai` and\n`SummonWindow:diagnose()`.\n\nThe second is the move. `hs.spaces.moveWindowToSpace()` is a **silent no-op on macOS 15\nand later** -- Apple gutted the private window server calls behind it, and the survivors\ncheck that the caller owns the window or is the Dock -- and it still returns `true`\n(Hammerspoon issue #3698, open since 2024). So a move is attempted three ways in turn and\nevery one is verified against where the window actually ended up, because all three lie:\nyabai first, through a scripting addition injected into Dock.app that the window server\nstill trusts; the native call second, kept for the day it works again; and physically\ndragging the window across last.\n\nWindows that cannot be moved are never listed. A fullscreen or tiled window lives in its\nown managed Space and the window server refuses to move windows out of one, so listing\nthem would only produce rows that fail when clicked.",
+    "doc": "Brings a window from another Mission Control Space to the one you are on.\n\nmacOS offers no way to pull a window towards you: if it is on Space 3 and you are on\nSpace 1, the only choices are to navigate away or to drag it around inside Mission\nControl. A hotkey or menubar click here lists every window living on some other Space,\nand picking one moves it to you without ever leaving the Space you are on.\n\nTwo hard parts. The first is *enumerating* windows that macOS Accessibility hides from a\nprocess not looking at them; see `SummonWindow.deepScan`, `SummonWindow.useYabai` and\n`SummonWindow:diagnose()`.\n\nThe second is the move. `hs.spaces.moveWindowToSpace()` is a **silent no-op on macOS 15\nand later** -- Apple gutted the private window server calls behind it, and the survivors\ncheck that the caller owns the window or is the Dock -- and it still returns `true`\n(Hammerspoon issue #3698, open since 2024). So a move is attempted three ways in turn and\nevery one is verified against where the window actually ended up, because all three lie:\nyabai first, which still has a way to ask that the window server grants; the native call\nsecond, kept for the day it works again; and physically dragging the window across last.\n\nFullscreen and tiled windows are never listed. They live in their own managed Space and the\nwindow server refuses to move windows out of one, so listing them would only produce rows\nthat fail when clicked. Windows on another display are listed, but only yabai can bring one\nover on macOS 15 and later, because a drag stays on one display.",
     "items": [
       {
         "def": "SummonWindow.chooserRows",
@@ -754,14 +757,16 @@
       {
         "def": "SummonWindow.focusAfterMove",
         "desc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
-        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
+        "doc": "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.\n\nThe drag focuses the window either way, because it has to raise it to pick it up.",
         "name": "focusAfterMove",
         "notes": [],
         "parameters": [],
         "returns": [],
         "signature": "SummonWindow.focusAfterMove",
         "stripped_doc": [
-          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`."
+          "Whether a summoned window is focused and raised once it arrives. Defaults to `true`.",
+          "",
+          "The drag focuses the window either way, because it has to raise it to pick it up."
         ],
         "type": "Variable"
       },
@@ -784,7 +789,7 @@
       {
         "def": "SummonWindow.includeMinimized",
         "desc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
-        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nDepends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only source that reports minimized windows.",
+        "doc": "Whether minimized windows on other Spaces are offered. Defaults to `false`.\n\nWhen enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.\nWithout yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows.",
         "name": "includeMinimized",
         "notes": [],
         "parameters": [],
@@ -794,7 +799,7 @@
           "Whether minimized windows on other Spaces are offered. Defaults to `false`.",
           "",
           "When enabled, summoning a minimized window also unminimizes it, since moving a window you cannot see would do nothing visible.",
-          "Depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only source that reports minimized windows."
+          "Without yabai this depends on `SummonWindow.deepScan`: the default window filter is built with `visible=true`, so the direct sweep is the only other source that reports minimized windows."
         ],
         "type": "Variable"
       },
@@ -910,7 +915,7 @@
       {
         "def": "SummonWindow.useYabai",
         "desc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
-        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse, because its scripting addition is injected into Dock.app, one of the few processes the window server still trusts with the request.\nThat injection needs System Integrity Protection partially disabled and the addition loaded (`sudo yabai --load-sa`), so it can never be the only strategy. An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
+        "doc": "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.\n\nyabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.\nVersion 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.\nAn absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.\nyabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.\nA window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window.",
         "name": "useYabai",
         "notes": [],
         "parameters": [],
@@ -919,8 +924,9 @@
         "stripped_doc": [
           "Whether to use yabai, when it is installed, to move windows and to find them. Defaults to `true`.",
           "",
-          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse, because its scripting addition is injected into Dock.app, one of the few processes the window server still trusts with the request.",
-          "That injection needs System Integrity Protection partially disabled and the addition loaded (`sudo yabai --load-sa`), so it can never be the only strategy. An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
+          "yabai does what `hs.spaces.moveWindowToSpace()` used to: it moves a window instantly, invisibly and without touching the mouse.",
+          "Version 7.1.25 and newer need no scripting addition for this. An older version on macOS 15 or newer does, and loading the addition (`sudo yabai --load-sa`) needs System Integrity Protection partially disabled.",
+          "An absent yabai is not an error, is never reported as one, and simply drops the ladder to its next rung.",
           "yabai is also a third source of windows: its server tracks every window on every Space continuously, so unlike the other two it does not depend on what Accessibility will tell this process.",
           "A window only yabai can see has no `hs.window` behind it, so only yabai can move it -- the native call and the drag both need a real window object, and there is no fallback for such a window."
         ],
@@ -978,7 +984,7 @@
       {
         "def": "SummonWindow.yabaiVerifyTimeout",
         "desc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
-        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved: on recent macOS builds the scripting addition can be loaded, report success and do nothing. The move is verified exactly as the other two rungs are.",
+        "doc": "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.\n\nyabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are.",
         "name": "yabaiVerifyTimeout",
         "notes": [],
         "parameters": [],
@@ -987,7 +993,7 @@
         "stripped_doc": [
           "How long to wait for a window to actually arrive after yabai reports the move succeeded, in seconds. Defaults to `0.6`.",
           "",
-          "yabai exiting zero means the command was accepted, not that the window moved: on recent macOS builds the scripting addition can be loaded, report success and do nothing. The move is verified exactly as the other two rungs are."
+          "yabai exiting zero means the command was accepted, not that the window moved. The move is verified exactly as the other two rungs are."
         ],
         "type": "Variable"
       },
@@ -1061,7 +1067,7 @@
       {
         "def": "SummonWindow:candidates([opts]) -> table",
         "desc": "Returns the windows currently living on other Spaces, in the order they are listed.",
-        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current; the menubar menu can be up to `SummonWindow.yabaiCacheSeconds` behind.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
+        "doc": "Returns the windows currently living on other Spaces, in the order they are listed.\n\nParameters:\n * opts - an optional table; `deep` overrides `SummonWindow.deepScan` for this call\n\nReturns:\n * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys\n\nRebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.\nThe yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.\nThe menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep.",
         "name": "candidates",
         "notes": [],
         "parameters": [
@@ -1072,7 +1078,7 @@
           " * A list of plain tables with `winId`, `spaceId`, `appName`, `bundleID`, `title`, `minimized`, `label`, `order` and `yabaiOnly` keys",
           "",
           "Rebuilds from scratch on every call, and as a side effect refreshes the internal id-to-window map that `SummonWindow:summonById()` reads.",
-          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current; the menubar menu can be up to `SummonWindow.yabaiCacheSeconds` behind.",
+          "The yabai source is served from the last snapshot rather than fetched here, because `hs.menubar` demands its menu synchronously and cannot wait for a subprocess. `SummonWindow:show()` refreshes before it builds, so the chooser is always current. The menubar menu shows the last answer and refreshes it for the next opening, so a window opened since then can be missing once.",
           "The menubar path passes `deep = false` for the same reason: the `hs.window.allWindows()` sweep can take seconds, and the menu callback cannot wait for it either. The chooser, `status()` and `diagnose()` all still run the full sweep."
         ],
         "signature": "SummonWindow:candidates([opts]) -> table",
