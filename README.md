@@ -276,7 +276,7 @@ Run from the repository root; the Makefile uses zsh and relative paths.
 
 | TARGET     | DESCRIPTION                                                        |
 | ---------- | ------------------------------------------------------------------ |
-| clean      | Delete every `Spoons/*.spoon` not in `.gitignore`. Destructive     |
+| clean      | Delete every Spoon that `.gitignore` does not keep. Destructive    |
 | check      | Check Lua syntax and formatting without changing a file            |
 | doctor     | Check the macOS features the Spoons rely on, after an update       |
 | docs       | Regenerate first-party `docs.json`. Needs the `hs` CLI and python3 |
