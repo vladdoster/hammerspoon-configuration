@@ -192,7 +192,6 @@ obj.sipTask = nil
 obj.skipYabaiFocus = false -- true after a silent failure of yabai focus
 obj.yabaiTasks = {}
 obj.byId = {} -- last listed Space model, keyed on the stable Space id
-obj.listedWindows = {} -- hs.window objects by id, for windows hs.window.get() cannot see from this Space
 obj.flow = nil -- nil at the verb list, otherwise { verb = <VERBS entry>, step, picks = {}, trail = {} }
 obj.flowTimer = nil
 obj.pollTimers = {}
@@ -708,6 +707,26 @@ function obj:listDisplays(done)
   return self
 end
 
+-- Every window on every Space, minimized ones included
+local function allWindows()
+  -- setDefaultFilter{} is load-bearing: a stock filter is visible=true and so never reports a minimized window. setCurrentSpace(nil) is what widens it past the Space we happen to be standing on
+  local ok, filter = pcall(hs.window.filter.new)
+  if not ok or not filter then return nil end
+  pcall(filter.setDefaultFilter, filter, {})
+  pcall(filter.setCurrentSpace, filter, nil)
+  return filter:getWindows()
+end
+
+-- hs.window.get() cannot see a window on another Space
+local function findWindow(winId)
+  local win = hs.window.get(winId)
+  if win then return win end
+  for _, w in ipairs(allWindows() or {}) do
+    if w:id() == winId then return w end
+  end
+  return nil
+end
+
 --- Yabai:listWindows(done) -> self
 --- Method
 --- Lists every window except Hammerspoon's own, with the Space it is on.
@@ -738,15 +757,11 @@ function obj:listWindows(done)
       if okP and pid then names[pid] = (okN and name) or "Unknown" end
     end
 
-    -- setDefaultFilter{} is load-bearing: a stock filter is visible=true and so never reports a minimized window. setCurrentSpace(nil) is what widens it past the Space we happen to be standing on
-    local okF, filter = pcall(hs.window.filter.new)
-    if not okF or not filter then return done(nil, "could not build a window filter") end
-    pcall(filter.setDefaultFilter, filter, {})
-    pcall(filter.setCurrentSpace, filter, nil)
+    local windows = allWindows()
+    if not windows then return done(nil, "could not build a window filter") end
 
     local entries, _, displays = {}, yabaiNumbers()
-    self.listedWindows = {}
-    for _, win in ipairs(filter:getWindows()) do
+    for _, win in ipairs(windows) do
       local okP, pid = pcall(win.pid, win)
       local minimized = select(2, pcall(win.isMinimized, win)) == true
       local ids = select(2, pcall(hs.spaces.windowSpaces, win:id()))
@@ -755,7 +770,6 @@ function obj:listWindows(done)
       local listed = minimized and self.showMinimized or not minimized and space
       if okP and pid ~= ownPid and listed then
         local okS, screen = pcall(win.screen, win)
-        self.listedWindows[win:id() or 0] = win
         entries[#entries + 1] = {
           winId = win:id(),
           appName = names[pid] or "Unknown",
@@ -1293,7 +1307,7 @@ end
 ---  * The Yabai object
 ---
 --- Notes:
----  * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it.
+---  * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which switches to the Space of the window.
 function obj:focusWindowById(winId)
   -- Named afterwards, not before: hs.window.get() returns nil for a window on another Space, so there is nothing to ask for a title until the focus has moved there
   local function what()
@@ -1318,7 +1332,7 @@ function obj:focusWindowById(winId)
     fallback = function(done, why, silent)
       -- The user has gone to another window meanwhile, so leave them there
       if silent and focusedId() ~= from then return end
-      local win = self.listedWindows[winId] or hs.window.get(winId)
+      local win = findWindow(winId)
       if not win then return done(false, why or "it is closed, or only yabai can reach it") end
       pcall(win.focus, win)
       done(true)
@@ -1375,7 +1389,7 @@ function obj:moveWindowToSpace(winId, spaceId)
     if not (from and from.isFullscreen) then return move() end
 
     -- macOS moves no window out of a fullscreen Space, but one that leaves fullscreen goes back to its desktop
-    local win = self.listedWindows[winId] or hs.window.get(winId)
+    local win = findWindow(winId)
     if not win then return self:reportFailure("move that window to " .. name, "take it out of fullscreen first") end
     win:setFullScreen(false)
     self:pollUntil(
@@ -1418,7 +1432,7 @@ function obj:moveWindowToDisplay(winId, displayIndex)
     end
     if not display then return hs.alert.show("That display is no longer attached") end
 
-    local win = self.listedWindows[winId] or hs.window.get(winId)
+    local win = findWindow(winId)
     self:perform({
       task = "send that window to " .. display.name,
       what = string.format("Sent window to %s", display.name),
@@ -2689,7 +2703,6 @@ function obj:stop()
   end
 
   self.byId = {}
-  self.listedWindows = {}
   self.warned = {}
   -- Re-probed on the next start(), so installing yabai and reloading is enough to notice it
   self.yabaiResolved = nil

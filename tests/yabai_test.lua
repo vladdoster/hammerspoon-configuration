@@ -318,12 +318,16 @@ test("yabai: a fullscreen window leaves fullscreen to move", function()
         { id = 200, index = 3, isFullscreen = true },
       })
     end
-    yabai.listedWindows[7] = {
-      setFullScreen = function(_, state)
-        if refuses or state then return end
-        hs.timer.doAfter(1, function()
-          space = 101
-        end)
+    hs.window = {
+      get = function()
+        return {
+          setFullScreen = function(_, state)
+            if refuses or state then return end
+            hs.timer.doAfter(1, function()
+              space = 101
+            end)
+          end,
+        }
       end,
     }
     return function(target)
