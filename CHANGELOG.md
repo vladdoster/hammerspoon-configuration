@@ -1,3 +1,10 @@
+## [2.12.2](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.12.1...v2.12.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **yabai:** move fullscreen windows too ([60ec2e8](https://github.com/vladdoster/hammerspoon-configuration/commit/60ec2e883d41e9126dbe814a65fc412fa6d4b67e))
+
 ## [2.12.1](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.12.0...v2.12.1) (2026-12-26)
 
 
