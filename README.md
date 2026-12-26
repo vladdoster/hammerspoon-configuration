@@ -241,10 +241,9 @@ alert when an action fails. `make test` runs the tests, and every pull request r
 
 ## Adding a Spoon
 
-Three places encode the first-party Spoon list, and they must agree:
+Two places encode the first-party Spoon list, and they must agree:
 
-1. `KEEP_SPOONS` in the `Makefile`. Without it, `make clean` deletes your Spoon.
-1. A `!Spoons/<Name>.spoon` line in `.gitignore`. Without it, git ignores your Spoon.
+1. A `!Spoons/<Name>.spoon` line in `.gitignore`. Without it, git ignores your Spoon and `make clean` deletes it.
 1. A `use("<Name>", ...)` call in `init.lua`. Without it, your Spoon does not load.
 
 Then run `make docs` to generate its `docs.json`.
@@ -277,7 +276,7 @@ Run from the repository root; the Makefile uses zsh and relative paths.
 
 | TARGET     | DESCRIPTION                                                        |
 | ---------- | ------------------------------------------------------------------ |
-| clean      | Delete every `Spoons/*.spoon` not in `KEEP_SPOONS`. Destructive    |
+| clean      | Delete every `Spoons/*.spoon` not in `.gitignore`. Destructive     |
 | check      | Check Lua syntax and formatting without changing a file            |
 | doctor     | Check the macOS features the Spoons rely on, after an update       |
 | docs       | Regenerate first-party `docs.json`. Needs the `hs` CLI and python3 |

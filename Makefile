@@ -50,15 +50,15 @@ doctor: ## Check the macOS features the Spoons rely on. Opens Mission Control fo
 	grep -v '^done' "$$out"; \
 	grep -q '^done ok' "$$out"
 
-# Spoons that live here as source rather than as SpoonInstall downloads. Keep this list in
-# sync with the !Spoons/*.spoon negations in .gitignore -- both encode the same fact, and
-# clean is destructive, so a Spoon missing from here is a Spoon it deletes.
-KEEP_SPOONS := SpoonInstall BatteryMonitor ClipboardHistory DeminimizeWindow FocusBorder PictureInPicture PinnedWindows SummonWindow VolumeControl Yabai
+# Spoons that live here as source rather than as SpoonInstall downloads, read from the
+# !Spoons/*.spoon lines in .gitignore. A Spoon without a line there is a Spoon clean deletes.
+KEEP_SPOONS := $(patsubst !Spoons/%.spoon,%,$(filter !Spoons/%.spoon,$(shell cat .gitignore)))
 
 # SpoonInstall is vendored upstream, so its docs.json stays as shipped
 DOC_SPOONS := $(filter-out SpoonInstall,$(KEEP_SPOONS))
 
 clean: ## Remove SpoonInstall-managed Spoon downloads
+	$(if $(KEEP_SPOONS),,$(error .gitignore lists no Spoons to keep))
 	find ./Spoons -mindepth 1 -maxdepth 1 -type d -name '*.spoon' \
 		$(foreach spoon,$(KEEP_SPOONS),-not -name '$(spoon).spoon') \
 		-exec rm -rf {} +
