@@ -1,3 +1,13 @@
+## [2.12.3](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.12.2...v2.12.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deminimizewindow:** keep rows in a diagnosis ([f637e6c](https://github.com/vladdoster/hammerspoon-configuration/commit/f637e6cf68d6d02395253c61f831ff938c30328b))
+* **pinnedwindows:** undo a failed float click ([86a41a5](https://github.com/vladdoster/hammerspoon-configuration/commit/86a41a5e6e25a1a72bbadd41c905c6132f31b52e))
+* **summonwindow:** keep rows during a status read ([558812f](https://github.com/vladdoster/hammerspoon-configuration/commit/558812ff4232c3a54b4284c9b160d7b1f894d2d1))
+* **yabai:** recover from a silent failure ([331e764](https://github.com/vladdoster/hammerspoon-configuration/commit/331e76493830a8f98471df752fa5767af4d26284))
+
 ## [2.12.2](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.12.1...v2.12.2) (2026-12-26)
 
 
