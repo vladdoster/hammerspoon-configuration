@@ -1,3 +1,27 @@
+## [2.12.1](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.12.0...v2.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **batterymonitor:** restore volume after alerts ([4299428](https://github.com/vladdoster/hammerspoon-configuration/commit/42994288749a0fae258c5db36cde86755c01b855))
+* **clipboardhistory:** record Chrome image copies ([9f72de8](https://github.com/vladdoster/hammerspoon-configuration/commit/9f72de80bcced78fa776ff90c00bb40363df02ec))
+* **console:** keep queued lines after an error ([db283c2](https://github.com/vladdoster/hammerspoon-configuration/commit/db283c2983f025df185fc32931afb8c9b8544fd5))
+* **console:** survive a killed hs client ([0b6e931](https://github.com/vladdoster/hammerspoon-configuration/commit/0b6e9310e8c3dd8f11f04aecf0cb6c2f08c523d8))
+* **deminimizewindow:** verify the restored window ([526cbc5](https://github.com/vladdoster/hammerspoon-configuration/commit/526cbc58b7fc7af9a514039398ac34a4cddaae2d))
+* **ext:** repair the unloaded modules ([439ddc6](https://github.com/vladdoster/hammerspoon-configuration/commit/439ddc6548b5c76416d8ca01fe24142b7beac10c))
+* **focusborder:** follow native tab focus ([c900d78](https://github.com/vladdoster/hammerspoon-configuration/commit/c900d78905538f285b7ac99d8fd8e1b14535eedd))
+* **init:** show windows over fullscreen apps ([c456a81](https://github.com/vladdoster/hammerspoon-configuration/commit/c456a81305f7d927f3e6dd076ddf097625f10084))
+* **init:** stop Spoons on reload ([4c81435](https://github.com/vladdoster/hammerspoon-configuration/commit/4c81435e495f4cce4af8e0b93424a733c9996e6b))
+* **init:** turn off the SummonWindow drag ([3df3469](https://github.com/vladdoster/hammerspoon-configuration/commit/3df3469a86f700b3b2972795fbd31b0c5a95a6e2))
+* **pictureinpicture:** pick the playing video ([a4b8cef](https://github.com/vladdoster/hammerspoon-configuration/commit/a4b8cef655c34ad07281030d09913e0103e27937))
+* **pinnedwindows:** stop stealing the keyboard ([b62fb50](https://github.com/vladdoster/hammerspoon-configuration/commit/b62fb508bd730ec240fe521a0bac7f9ba4b88868))
+* **pinnedwindows:** unpin windows one at a time ([0a00dea](https://github.com/vladdoster/hammerspoon-configuration/commit/0a00dea5df101732e210f7cb329373735634b9ba))
+* **summonwindow:** keep drag timers alive ([c7c0cbe](https://github.com/vladdoster/hammerspoon-configuration/commit/c7c0cbe9f1f957e739c652571bfea54b3e4d4503))
+* **volumecontrol:** track the output device ([1ee596d](https://github.com/vladdoster/hammerspoon-configuration/commit/1ee596d8d93e29ed564e5243463a9022139c10c9))
+* **yabai:** leave the menu bar out of the list ([67afd33](https://github.com/vladdoster/hammerspoon-configuration/commit/67afd33aac63377cc80abdbfba89c03089673151))
+* **yabai:** number desktops in window order ([a3f5f0f](https://github.com/vladdoster/hammerspoon-configuration/commit/a3f5f0f43bf34902c84e951ac10665752f9808fc))
+* **yabai:** run modal keys in typed order ([e763381](https://github.com/vladdoster/hammerspoon-configuration/commit/e76338146d68c13980ab8b1ad907219a56032d7b))
+
 # [2.12.0](https://github.com/vladdoster/hammerspoon-configuration/compare/v2.11.0...v2.12.0) (2026-10-14)
 
 
