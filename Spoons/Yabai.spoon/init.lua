@@ -1685,18 +1685,7 @@ local PROMPTS = {
   window = "Which window?",
 }
 
---- Yabai:choicesFor(entries) -> table
---- Method
---- Builds the chooser rows for the delete list, including the Spaces that cannot be deleted.
----
---- Parameters:
----  * entries - A list of Spaces, as `Yabai:listSpaces()` produces
----
---- Returns:
----  * A list of `hs.chooser` choice tables
----
---- Notes:
----  * A Space that cannot be deleted stays in the list with the reason, so the list matches Mission Control.
+-- The rows of the delete list. A Space that cannot be deleted stays in it with the reason, so the list matches Mission Control
 function obj:choicesFor(entries)
   if #entries == 0 then
     -- valid = false alone does not keep hs.chooser open. onChoice() puts the list back up when such a row is picked
@@ -2199,19 +2188,8 @@ local function firstFree(pool, taken)
   return nil
 end
 
---- Yabai:assignKeys(rows) -> table
---- Method
---- Gives every row you can pick a key, and returns the map from key to row.
----
---- Parameters:
----  * rows - A list of choice tables, such as `Yabai:choicesFor()` returns
----
---- Returns:
----  * A table mapping each assigned key to its row
----
---- Notes:
----  * A row uses its own `hint` when that key is free, such as the number of a Space. Any other row gets the next free letter from `Yabai.hintKeys`.
----  * A row that you cannot pick gets no key, and the other rows keep their numbers. The keys therefore match the numbers in Mission Control.
+-- Maps a key to every row that can be picked: its own `hint` when that is free, otherwise the next free letter from `hintKeys`
+-- A row that cannot be picked gets no key and the others keep their numbers, so the keys match the numbers in Mission Control
 function obj:assignKeys(rows)
   local taken, keymap = {}, {}
   for _, row in ipairs(rows or {}) do
@@ -2250,18 +2228,7 @@ function obj:breadcrumb()
   return table.concat(parts, "  >  ")
 end
 
---- Yabai:showLevel() -> self
---- Method
---- Redraws the panel for the current level: the verb list, or one operand.
----
---- Parameters:
----  * None
----
---- Returns:
----  * The Yabai object
----
---- Notes:
----  * Has an effect only while the modal is open.
+-- Redraws the panel for the current level: the verb list, or one operand
 function obj:showLevel()
   local flow = self.flow
   -- Bumped before the read rather than after it: an operand list is three yabai queries deep, and an Escape arriving mid-read has to invalidate an answer that has not come back yet
@@ -2304,18 +2271,7 @@ function obj:showLevel()
   return self
 end
 
---- Yabai:onKey(char) -> self
---- Method
---- Handles one key press for the level that the panel shows.
----
---- Parameters:
----  * char - The single character the modal was handed
----
---- Returns:
----  * The Yabai object
----
---- Notes:
----  * The modal passes every letter and digit here. A key that has no row is named in the footer and does not reach the window underneath.
+-- Takes every letter and digit while the modal is open, so a key that has no row is named in the footer and does not reach the window underneath
 function obj:onKey(char)
   if not self.modalActive then return self end
   self:touch()
