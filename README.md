@@ -8,8 +8,9 @@
 My `~/.hammerspoon`. Nine hand-written Spoons, wired together in `init.lua` by a vendored copy of
 [SpoonInstall](https://www.hammerspoon.org/Spoons/SpoonInstall.html).
 
-Three of them lean on [yabai](https://github.com/koekeishiya/yabai) for anything that crosses a Mission Control Space,
-because `hs.spaces.moveWindowToSpace()` has been a silent no-op since macOS 15. See [Requirements](#requirements).
+Three of them use [yabai](https://github.com/asmvik/yabai), when it is installed, to move windows between Mission
+Control Spaces. Hammerspoon's own `hs.spaces.moveWindowToSpace()` reports success but has moved nothing since macOS 15.
+See [what each Spoon loses without yabai](#yabai-for-moving-windows-between-spaces).
 
 ## Features
 
@@ -21,11 +22,11 @@ because `hs.spaces.moveWindowToSpace()` has been a silent no-op since macOS 15. 
 | `FocusBorder`      | Red border around the focused window, hidden while that window is fullscreen                          |
 | `PictureInPicture` | Toggles the front Safari or Chrome tab's video into and out of Picture in Picture                     |
 | `PinnedWindows`    | Menubar item for pinning windows: kept on top, locked size and position                               |
-| `SummonWindow`     | Pulls a window from another Mission Control Space onto the current one                                |
+| `SummonWindow`     | Pulls a window from another Space onto the current one; without yabai, this fails on macOS 27.4       |
 | `VolumeControl`    | Steps the default output device's volume, with an on-screen readout                                   |
-| `Yabai`            | Modal verb-then-noun grammar for Spaces and windows, with a which-key panel                           |
+| `Yabai`            | Keyboard menu for creating, deleting and switching Spaces, and for moving windows                     |
 
-Six put an item in the menubar as shipped. `DeminimizeWindow` has one but leaves it off by default; `FocusBorder` and
+Six put an item in the menubar by default. `DeminimizeWindow` has one that is off by default. `FocusBorder` and
 `VolumeControl` have none.
 
 ## Hotkeys
@@ -43,20 +44,19 @@ Six put an item in the menubar as shipped. `DeminimizeWindow` has one but leaves
 | `cmd+alt+shift`+`S`  | Summon a window from another Space |
 | `ctrl+alt+shift`+`H` | Toggle the Hammerspoon Console     |
 
-Hyper is `cmd+alt+ctrl`. `PinnedWindows` and `SummonWindow` deliberately use `cmd+alt+shift` instead, to stay clear of
-the hyper chords.
+Hyper is `cmd+alt+ctrl`. `PinnedWindows` and `SummonWindow` use `cmd+alt+shift` instead, to stay clear of the hyper
+chords.
 
 Hyper + `C` and hyper + `V` open the same chooser. `C` lists every entry, which can be text, an image or files copied in
 Finder, and puts the pick on the clipboard for a manual paste. `V` lists text entries only, types the pick into the
-front app as keystrokes and leaves the clipboard alone. Typing is refused while a password field has focus, because
-secure input drops synthetic keys, and it is slow on a large entry, so copy those instead.
+front app as keystrokes and leaves the clipboard alone. `V` does not type into password fields, because macOS blocks it
+there. Typing a large entry is slow, so use `C` for those.
 
 ### The Yabai modal
 
-hyper + `Y` is a leader rather than a command. It enters an `hs.hotkey.modal` where one key names the verb and one
-further key names each operand that verb takes, so `f3` focuses Desktop 3 and `ma3` moves window `a` onto Space 3. A
-panel lists what the next key can be, drawn after a fifth of a second so a sequence typed from memory never puts
-anything on screen.
+Press hyper + `Y`, then a key for the verb, then a key for each thing it applies to. `f3` focuses Desktop 3, and `ma3`
+moves window `a` onto Desktop 3. A panel lists the available keys after a fifth of a second, so it stays hidden while
+you type from memory.
 
 | Key | Verb                   | Then                 |
 | --- | ---------------------- | -------------------- |
@@ -69,91 +69,129 @@ anything on screen.
 | `m` | Move Window to Space   | window, then Space   |
 | `p` | Send Window to Display | window, then display |
 
-Spaces, displays and positions 1 to 9 answer to their number, which for a Space is the desktop number Mission Control
-shows. From 10 up they get a letter, and so do fullscreen Spaces and windows, from the home row out. Anything that
-cannot be picked, such as the Space a window is already on, is listed dimmed and keyless. The two send-to-display verbs
-are omitted outright on a single-screen machine.
+`d` deletes the Space you pick without asking, even when it holds windows, because `init.lua` sets
+`confirmWhenWindows = false`. The windows move to another Space. Remove that setting to be asked first.
 
-`esc` and `delete` pop one level and leave from the top, `/` hands the half-finished operation to the chooser (where a
-long window title is easier to type than to hunt for), and five seconds of doing nothing leaves by itself. Every letter
-and digit belongs to the modal while it is up, so a stray keystroke is swallowed and named in the panel rather than
-reaching the window underneath.
+Press 1 to 9 to pick a Space, display or position by its number. Spaces use the desktop numbers from Mission Control.
+Everything else gets a letter, starting with the home row: windows, fullscreen Spaces, and numbers from 10 up. A row
+that you cannot pick, such as the Space a window is already on, is dimmed and has no key. The two send-to-display verbs
+appear only when you have more than one display.
+
+`esc` and `delete` go back one level, and close the modal from the first one. `/` continues the operation in a
+searchable list, which suits long window titles. The modal closes by itself after five seconds without a key. While the
+modal is open, it catches every letter and digit. The panel names any key that does nothing.
 
 Every binding is assigned in `init.lua`, so change a key there. The hyper modifiers come from `M.hyper` in
 `ext/keybind.lua`, so editing that table moves every hyper chord at once. The `cmd+alt+shift` chords and the Console
 toggle spell their modifiers out in `init.lua`.
 
 The Spoons expose more actions than are bound here. `BatteryMonitor.toggleAudio`, `ClipboardHistory.togglePause` and
-`clear`, `DeminimizeWindow.show`, `FocusBorder.toggle`, `PinnedWindows.unpinAll`, and `Yabai.show` and `hide` all ship
-unbound; add them to the relevant `hotkeys` table in `init.lua` to reach them.
+`clear`, `DeminimizeWindow.show`, `FocusBorder.toggle`, `PinnedWindows.unpinAll`, and `Yabai.show` and `hide` have no
+key by default. To use one, add it to the relevant `hotkeys` table in `init.lua`.
 
 ## Requirements
 
-[Hammerspoon](https://www.hammerspoon.org/), running. Developed against Hammerspoon 1.1.1 on macOS 26.6.1. The window
-Spoons need the Accessibility permission Hammerspoon prompts for on first launch.
+- [Hammerspoon](https://www.hammerspoon.org/). This configuration was last tested with Hammerspoon 1.1.1 on macOS 27.4.
+- The Accessibility permission, which Hammerspoon asks for on first launch. The window Spoons cannot work without it.
+  You can turn it on later under **System Settings > Privacy & Security > Accessibility**.
+
+yabai, the browser settings and SF Pro are optional. [Optional setup](#optional-setup) says what each one adds.
+
+## Install
+
+Hammerspoon creates `~/.hammerspoon` on its first launch, and `git clone` refuses a directory that is not empty. These
+steps clone elsewhere and swap the result in, which keeps your existing configuration as `~/.hammerspoon.bak`.
+
+1. Open Hammerspoon once and grant the Accessibility permission.
+
+1. Clone the repository and swap it in:
+
+   ```shell
+   git clone https://github.com/vladdoster/hammerspoon-configuration /tmp/hammerspoon-configuration
+   mv ~/.hammerspoon ~/.hammerspoon.bak
+   mv /tmp/hammerspoon-configuration ~/.hammerspoon
+   ```
+
+1. Choose **Reload Config** from the Hammerspoon menubar icon. A "Config loaded" notification confirms that it worked,
+   if notifications are allowed for Hammerspoon. If none appears, look for errors in the Hammerspoon Console.
+
+From then on, hyper + `R` reloads the config.
+
+To reload from a terminal with `hs -c "hs.reload()"`, first create the `hs` command: run `hs.ipc.cliInstall()` in the
+Hammerspoon Console. It writes to `/usr/local` unless you pass another path.
+
+## Optional setup
 
 ### Browser setup, for Picture in Picture
 
-`PictureInPicture` reaches the two browsers by completely different routes, because only one of them can be reached at
-all. Both `requestPictureInPicture()` and `documentPictureInPicture.requestWindow()` refuse without a recent user
-gesture, and JavaScript injected through an Apple Event has none.
+**Safari** needs two settings and one permission:
 
-**Safari** is the easy one. WebKit's `webkitSetPresentationMode` predates that rule, so one Apple Event does the whole
-job. It needs `Settings > Developer > Allow JavaScript from Apple Events` turned on. The Developer pane appears after
-you turn on `Settings > Advanced > Show features for web developers`, and older versions of Safari have the setting in
-the Develop menu instead. macOS also asks once for permission to let Hammerspoon control Safari. That prompt is modal
-and Apple Events are synchronous, so the very first toggle appears to hang Hammerspoon until you answer it; everything
-after is instant.
+1. Turn on `Settings > Advanced > Show features for web developers`.
+1. Turn on `Settings > Developer > Allow JavaScript from Apple Events`. Older versions of Safari have it in the Develop
+   menu.
+1. Press hyper + `P` with a video open, and allow Hammerspoon to control Safari when macOS asks. Hammerspoon stops
+   responding until you answer.
 
-**Chrome** cannot be driven from outside at all, so the Spoon does not try. Instead it forwards Chrome's own shortcut,
-because invoking an extension action is a user gesture as far as the page is concerned. Install
-[Picture-in-Picture Extension (by Google)](https://chromewebstore.google.com/detail/picture-in-picture-extens/hkgfoiooedgoejojocmhlaklaeopbecg)
-and make sure the key at `chrome://extensions/shortcuts` matches `PictureInPicture.chromeShortcut`, which defaults to
-the extension's own suggested `⌥P`. Chrome needs neither the Apple Events setting nor an Automation permission.
+**Chrome** needs an extension, but neither the Apple Events setting nor the permission:
 
-Consequences worth knowing:
+1. Install
+   [Picture-in-Picture Extension (by Google)](https://chromewebstore.google.com/detail/picture-in-picture-extens/hkgfoiooedgoejojocmhlaklaeopbecg).
+1. Open `chrome://extensions/shortcuts` and check that its key matches `PictureInPicture.chromeShortcut`. Both default
+   to `⌥P`.
+
+The browsers differ because the standard Picture in Picture calls need a recent click or key press on the page. Safari
+has an older call, `webkitSetPresentationMode`, that works without one. Chrome does not, but it accepts the shortcut of
+an extension.
+
+Limitations:
 
 - Nothing outside Chrome can tell whether the extension is installed. If it is missing, the page receives a plain `⌥P`,
   which can type `π` into a focused text field. The menubar menu names the shortcut it forwards, which is the only clue
   available.
 - Chrome's Picture in Picture is a real Chrome window, unlike Safari's, which macOS hosts out of process in `PIPAgent`.
-  It does not take focus when it opens, so the hotkey still toggles back out; but if you click the PiP window itself,
-  the shortcut has no tab to act on and cannot close it. Click the page again, or use the PiP window's own control.
+  It does not take focus when it opens, so the hotkey can still close it. If you click the PiP window itself, the
+  shortcut has no tab to act on. Click the page again, or use the control in the PiP window.
 - A video inside a cross-origin `iframe` is unreachable in Safari. The Chrome extension has its own rules.
 
-### yabai, for anything crossing a Space
+### yabai, for moving windows between Spaces
 
-`SummonWindow`, `DeminimizeWindow` and `Yabai` shell out to [yabai](https://github.com/koekeishiya/yabai) when it is
-present. It is optional and its absence is never reported as an error, but the three degrade differently:
+`SummonWindow`, `DeminimizeWindow` and `Yabai` run [yabai](https://github.com/asmvik/yabai) commands when it is
+installed. Without it, each one loses something different:
 
 | Spoon              | Without yabai                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SummonWindow`     | Falls back to a slower rung that borrows the mouse pointer                                                                                 |
-| `DeminimizeWindow` | Cannot place the window on your current Space; it reappears where it was minimized                                                         |
-| `Yabai`            | Loses Reorder Space, Send Space to Display and, since macOS 15, Move Window to Space; the rest goes through Mission Control or `hs.window` |
+| `SummonWindow`     | Tries to drag the window across with the mouse pointer. On macOS 27.4 the window stays behind, so summoning fails                          |
+| `DeminimizeWindow` | Cannot place the window on your current Space. It reappears where it was minimized                                                         |
+| `Yabai`            | Loses Reorder Space, Send Space to Display and, since macOS 15, Move Window to Space. The rest goes through Mission Control or `hs.window` |
 
-yabai 7.1.25 and newer move a window between Spaces with System Integrity Protection left on. Creating, deleting and
-reordering a Space, sending one to another display, and moving windows with an older yabai on macOS 15 or newer need its
-scripting addition. That addition needs System Integrity Protection partially disabled:
+yabai 7.1.25 and newer move a window between Spaces with System Integrity Protection left on, according to
+[its changelog](https://github.com/asmvik/yabai/blob/master/CHANGELOG.md). The changelog lists fixes for macOS 27 after
+7.1.25, and this configuration has not been tested with yabai on macOS 27.4.
 
-```shell
-# Apple Silicon, macOS 13 or newer
-# Requires Filesystem Protections, Debugging Restrictions and NVRAM Protection to be disabled
-# (printed warning can be safely ignored)
-csrutil enable --without fs --without debug --without nvram
-```
+#### Scripting addition
 
-[yabai's own page](https://github.com/koekeishiya/yabai/wiki/Disabling-System-Integrity-Protection) has the command for
-Intel. On Apple Silicon, `yabai --load-sa` also wants a boot argument. If you see
-`yabai: missing required nvram boot-arg '-arm64e_preview_abi'`:
+yabai needs its scripting addition to create, delete or reorder a Space, or to send one to another display. Versions
+before 7.1.25 also need it to move windows on macOS 15 or newer. Setting it up weakens macOS security. If you skip it
+and use yabai 7.1.25 or newer, you lose only Reorder Space and Send Space to Display. The `Yabai` Spoon can still create
+and delete Spaces through Mission Control.
 
-```shell
-sudo nvram boot-args=-arm64e_preview_abi
-```
+1. Restart into Recovery, open Terminal, and partially disable System Integrity Protection. This command is for Apple
+   Silicon on macOS 13 or newer.
+   [yabai's own page](https://github.com/asmvik/yabai/wiki/Disabling-System-Integrity-Protection) has the one for Intel.
 
-`csrutil` runs in Recovery. The boot argument is set in a normal Terminal after that restart and needs one more restart.
-Both weaken macOS security guarantees. Without them, the `Yabai` Spoon creates and deletes Spaces through Mission
-Control and loses Reorder Space and Send Space to Display.
+   ```shell
+   # Requires Filesystem Protections, Debugging Restrictions and NVRAM Protection to be disabled
+   # (printed warning can be safely ignored)
+   csrutil enable --without fs --without debug --without nvram
+   ```
+
+1. Restart normally and run `sudo yabai --load-sa`. On Apple Silicon it can stop with
+   `yabai: missing required nvram boot-arg '-arm64e_preview_abi'`. If it does, set the boot argument, restart, and run
+   `sudo yabai --load-sa` again:
+
+   ```shell
+   sudo nvram boot-args=-arm64e_preview_abi
+   ```
 
 ### SF Pro, for the menubar icons
 
@@ -163,29 +201,9 @@ it:
 
 - `ClipboardHistory`, `PictureInPicture` and `SummonWindow` show a missing-glyph box. Set `menubarTitle` (and, for
   `ClipboardHistory`, `menubarTitlePaused`) to any character you like instead.
-- `PinnedWindows` shows one too, but its glyphs are file-local constants, so changing them means editing the Spoon.
+- `PinnedWindows` shows one too, but its glyphs are set inside the Spoon, so changing them means editing its code.
 - `BatteryMonitor` is unaffected until you charge: its icon is a drawn battery, and only the bolt laid inside it while
   charging is an SF Symbol.
-
-## Install
-
-Hammerspoon's first launch creates `~/.hammerspoon/Spoons/`, so cloning straight into `~/.hammerspoon` fails on a
-non-empty directory. Clone elsewhere and swap it in:
-
-```shell
-git clone https://github.com/vladdoster/hammerspoon-configuration /tmp/hammerspoon-configuration
-mv ~/.hammerspoon ~/.hammerspoon.bak
-mv /tmp/hammerspoon-configuration ~/.hammerspoon
-```
-
-Load it from the Hammerspoon menubar icon, via `Reload Config`. Hyper + `R` does not work yet, because `init.lua` is
-what binds it; it works on every reload after this one. A "Config loaded" notification on each reload is the only
-success signal, so allow notifications for Hammerspoon.
-
-`hs -c "hs.reload()"` needs one more step. The `require("hs.ipc")` at the top of `init.lua` loads the module the CLI
-talks to, but the `hs` binary itself is a symlink into the app bundle. Create it with `hs.ipc.cliInstall()` from the
-Hammerspoon console, which writes to `/usr/local` unless you pass a path, or symlink it somewhere on your `PATH`
-yourself.
 
 ## Layout
 
@@ -196,17 +214,22 @@ yourself.
 | `ext/`     | Two live modules and four dormant ones, see below                       |
 | `Makefile` | Formatting, docs generation and a destructive `clean`                   |
 
-Each Spoon carries a generated `docs.json`, registered with `hs.doc` at load. Between them the nine document about 110
-configurable variables, which is the real reference for anything below.
+Each Spoon carries a generated `docs.json`, registered with `hs.doc` at load. Together they document about 110 settings.
+Use them as the reference for [Customising](#customising).
 
 `Spoons/SpoonInstall.spoon` is third-party, vendored from upstream. Leave it and its `docs.json` as shipped.
 
-`ext/keybind.lua` (the hyper modifiers and a bind helper) and `ext/console.lua` (Console colors, font, log format and
-toggle chord) are loaded. The Console uses [Server Mono](https://servermono.com) when it is installed and keeps its
-stock font otherwise. `dockTime.lua` (a Dock-tile clock), `infoDisplay.lua` (Space indicator dots) and `sysStats.lua` (a
-floating CPU/RAM/battery HUD) are kept but unwired, as is `spoons.lua`, an alternative loader that pulls third-party
-Spoons through SpoonInstall. Requiring `dockTime`, `infoDisplay` or `spoons` starts them immediately as a side effect of
-the `require`; only `sysStats` waits to be told.
+| File in `ext/`    | Purpose                                                        | Loaded |
+| ----------------- | -------------------------------------------------------------- | ------ |
+| `keybind.lua`     | The hyper modifiers and a bind helper                          | yes    |
+| `console.lua`     | Console colours, font, log format and toggle key               | yes    |
+| `dockTime.lua`    | A clock on the Dock tile                                       | no     |
+| `infoDisplay.lua` | Dots that show your Spaces                                     | no     |
+| `sysStats.lua`    | A floating CPU, RAM and battery display                        | no     |
+| `spoons.lua`      | A loader that installs third-party Spoons through SpoonInstall | no     |
+
+The Console uses [Server Mono](https://servermono.com) when it is installed, and keeps its stock font otherwise.
+Requiring `dockTime`, `infoDisplay` or `spoons` starts them at once. `sysStats` waits until you call `show()`.
 
 ## Customising
 
@@ -219,35 +242,33 @@ use("FocusBorder", {
 ```
 
 The same table takes `disable = true` to switch a Spoon off without deleting its line, and `loglevel = "debug"` to raise
-one Spoon's verbosity. Errors and log output land in the Hammerspoon console, and most Spoons also show an on-screen
+one Spoon's verbosity. Errors and log output appear in the Hammerspoon Console, and most Spoons also show an on-screen
 alert when an action fails. There is no test suite and nothing runs on push.
 
 ## Adding a Spoon
 
 Three places encode the first-party Spoon list, and they must agree:
 
-1. `KEEP_SPOONS` in the `Makefile`
-1. The matching `!Spoons/<Name>.spoon` negation in `.gitignore`
-1. A `use("<Name>", ...)` call in `init.lua`
+1. `KEEP_SPOONS` in the `Makefile`. Without it, `make clean` deletes your Spoon.
+1. A `!Spoons/<Name>.spoon` line in `.gitignore`. Without it, git ignores your Spoon.
+1. A `use("<Name>", ...)` call in `init.lua`. Without it, your Spoon does not load.
 
-Miss the first and `make clean` deletes your Spoon, since it removes every `Spoons/*.spoon` not named there. Miss the
-second and git ignores it. Then run `make docs` to generate its `docs.json`.
+Then run `make docs` to generate its `docs.json`.
 
 ## Gotchas
 
-- **Reload is not free.** `hs.shutdownCallback` in `init.lua` stops only the three Spoons that would leave something
-  behind: `BatteryMonitor`, `ClipboardHistory` and `SummonWindow`. Every `PinnedWindows` pin is dropped, because pins
-  live only in memory, and any app-native "always on top" toggle it switched on is left on. A new Spoon that must save
-  or undo something at quit has to be added to that list.
-- **"Always on top" is emulated.** macOS gives no public API to set another app's window level, so `PinnedWindows`
-  re-raises the window on every focus change and once a second, except while another window of the same app has the
-  keyboard. It cannot hold a window above a *different* application; its `diagnose()` says so outright. Real
-  always-on-top only happens where the app exposes its own menu toggle, which the Spoon hunts for via `floatHints`.
-- **`FocusBorder` has no off switch as shipped.** No menubar item, and its `toggle` action is unbound. Stop it with
-  `hs -c 'spoon.FocusBorder:stop()'` or bind `toggle` in `init.lua`.
+- **Reload drops your pins.** Pins live only in memory, so a reload clears them. If the Spoon switched on an app's own
+  "always on top" option, that stays on. For a new Spoon that must save or undo something at quit, add it to
+  `hs.shutdownCallback` in `init.lua`.
+- **"Always on top" is emulated.** A pinned window stays above *other* apps only if its own app has an "always on top"
+  menu item. The Spoon looks for the exact titles in `floatHints`. Otherwise it can only raise the window above others
+  of the same app, because macOS gives no public API to set another app's window level. It does this on every focus
+  change and once a second, but not while another window of that app has the keyboard. `diagnose()` reports what works.
+- **`FocusBorder` has no off switch by default.** It has no menubar item, and its `toggle` action has no key. Stop it
+  with `hs -c 'spoon.FocusBorder:stop()'` or bind `toggle` in `init.lua`.
 - **The two `ignoreAlways` lines in `init.lua` must stay above the `use` calls.** They are read while `hs.window.filter`
   registers running applications, which happens the first time a Spoon activates a filter.
-- **Hotkeys are global and always on.** There is no per-app gating, so each chord shadows the focused application's own
+- **Hotkeys are global and always on.** There is no per-app setting, so each chord overrides the focused app's own
   shortcut for as long as Hammerspoon runs. The single keys of the Yabai modal are bound only while the modal is up.
 - **`init.lua` sets `hs.window.animationDuration = 0.1` globally**, which is half Hammerspoon's default and applies to
   every window move any Spoon makes.
