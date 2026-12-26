@@ -67,7 +67,7 @@ obj.alertDuration = 2
 ---
 --- This is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.
 --- The default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.
---- Nothing verifies the extension is installed, because nothing outside Chrome can: a missing extension makes this a silent no-op.
+--- Nothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field.
 obj.chromeShortcut = { { "alt" }, "p" }
 
 -- Internal state
@@ -79,14 +79,15 @@ obj.menubarItem = nil
 obj.appWatcher = nil
 obj.frontBundle = nil
 obj.jsBlocked = {}
+obj.answered = false -- Safari has replied once
 obj.warned = {}
 
--- Keyed by bundle id rather than name, which is localised and renamed between releases. `app` is what the tell block needs, and `jsMenu` only Safari has, since Chrome is never sent an Apple Event
+-- Keyed by bundle id rather than name, which is localised and renamed between releases. `app` is the name shown to the user, and `jsMenu` only Safari has, since Chrome is never sent an Apple Event
 local BROWSERS = {
   ["com.apple.Safari"] = {
     app = "Safari",
     dialect = "safari",
-    jsMenu = "Develop > Allow JavaScript from Apple Events",
+    jsMenu = "Settings > Developer > Allow JavaScript from Apple Events",
   },
   ["com.google.Chrome"] = {
     app = "Google Chrome",
@@ -97,29 +98,35 @@ local BROWSERS = {
 -- Injected JavaScript
 
 -- A page's video is often inside a player frame rather than the top document. Same-origin frames are reachable; cross-origin ones throw on .document and are skipped, which is why the recursion is wrapped rather than guarded
-local FIND_VIDEO = [[
+local FIND_VIDEOS = [[
   function find(d) {
-    var v = d.querySelector('video');
-    if (v) return v;
+    var found = Array.from(d.querySelectorAll('video'));
     var w = d.defaultView;
     for (var i = 0; w && i < w.frames.length; i++) {
-      try { var f = find(w.frames[i].document); if (f) return f; } catch (e) {}
+      try { found = found.concat(find(w.frames[i].document)); } catch (e) {}
     }
-    return null;
+    return found;
   }
 ]]
 
 -- WebKit's own API rather than the standard one: it predates the transient-activation rule and so still answers an Apple Event. Returns the status string that report() reads
+-- The video already in Picture in Picture comes first, then one that is playing, then the first that can enter
+-- Support is tested before the call: a video that cannot enter ignores it, and one that can still reads `inline` until this script has returned
 local SAFARI_JS = "(function () {"
-  .. FIND_VIDEO
+  .. FIND_VIDEOS
   .. [[
-  var v = find(document);
-  if (!v) return 'no-video';
-  if (typeof v.webkitSetPresentationMode !== 'function') return 'unsupported';
   try {
-    var on = v.webkitPresentationMode === 'picture-in-picture';
-    v.webkitSetPresentationMode(on ? 'inline' : 'picture-in-picture');
-    return on ? 'exit' : 'enter';
+    var all = find(document);
+    if (!all.length) return 'no-video';
+    var shown = all.find(function (v) { return v.webkitPresentationMode === 'picture-in-picture'; });
+    if (shown) { shown.webkitSetPresentationMode('inline'); return 'exit'; }
+    var able = all.filter(function (v) {
+      return v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture');
+    });
+    if (!able.length) return 'unsupported';
+    var next = able.find(function (v) { return !v.paused; }) || able[0];
+    next.webkitSetPresentationMode('picture-in-picture');
+    return 'enter';
   } catch (e) { return 'error:' + e.name; }
 })()]]
 
@@ -136,11 +143,14 @@ local function quote(s)
 end
 
 -- Spoken by Safari only. `front document` resolves without the app being frontmost, so nothing is activated and no window is raised
-local function safariScript()
-  return string.format(
+-- No limit until Safari has answered once, because the limit would also run while macOS waits for the Automation prompt
+local function safariScript(limited)
+  local script = string.format(
     'tell application "Safari"\n  do JavaScript %s in front document\nend tell',
     quote(flatten(SAFARI_JS))
   )
+  if not limited then return script end
+  return "with timeout of 5 seconds\n" .. script .. "\nend timeout"
 end
 
 -- Browser detection
@@ -186,13 +196,17 @@ function obj:runScript(bundle, script)
   local browser = BROWSERS[bundle]
   local ok, result, descriptor = hs.osascript.applescript(script)
   if ok then
-    self.jsBlocked[bundle] = nil
-    return result
+    self.answered = true
+    if self.jsBlocked[bundle] then
+      self.jsBlocked[bundle] = nil
+      self:updateMenubar()
+    end
+    return result or "unknown"
   end
 
   local info = type(descriptor) == "table" and descriptor or {}
-  local message = tostring(info.NSLocalizedDescription or info.OSAScriptErrorMessage or "unknown error")
-  local number = tonumber(info.NSAppleScriptErrorNumber)
+  local message = tostring(info.NSLocalizedDescription or info.OSAScriptErrorMessageKey or "unknown error")
+  local number = tonumber(info.OSAScriptErrorNumberKey)
 
   if number == -1743 then
     self.logger.ef("automation permission denied for %s: %s", browser.app, message)
@@ -203,8 +217,13 @@ function obj:runScript(bundle, script)
     return nil
   end
 
-  -- Safari answers the generic -10000, and do JavaScript is the only thing it is ever sent, so the setting is the overwhelmingly likely cause
-  if message:lower():find("applescript") or message:lower():find("apple event") or number == -10000 then
+  if number == -1719 then
+    hs.alert.show(string.format("%s has no window open", browser.app), self.alertDuration)
+    return nil
+  end
+
+  -- 8 is what Safari answers while the setting is off; the text is matched as well, but it is localised
+  if number == 8 or message:lower():find("applescript") or message:lower():find("apple event") or number == -10000 then
     self.jsBlocked[bundle] = true
     self:updateMenubar()
     self.logger.ef("%s refused the script: %s", browser.app, message)
@@ -240,15 +259,17 @@ function obj:report(status, browser)
 end
 
 function obj:toggleSafari(bundle, browser)
-  local status = self:runScript(bundle, safariScript())
+  local status = self:runScript(bundle, safariScript(self.answered))
   if status ~= nil then self:report(status, browser) end
 end
 
 -- Chrome's own shortcut rather than an Apple Event, because Chrome will not enter Picture in Picture for an outside caller at all: the web APIs demand a user gesture that injected JavaScript can never have, and an extension action is the browser handing one out
--- Posted at the application rather than broadcast, and Chrome claims the chord before the page sees it, so nothing lands in a focused text field
+-- Posted at the application rather than broadcast. The extension claims the chord before the page sees it, but without the extension it types into a focused text field
 -- Nothing comes back: whether the extension is installed, or found a video, is Chrome's business and is invisible from here
 function obj:toggleChrome(bundle, browser)
-  local app = hs.application.get(bundle)
+  -- The front application first: a second Chrome shares the bundle id, and get() may return the one behind
+  local app = hs.application.frontmostApplication()
+  if not app or app:bundleID() ~= bundle then app = hs.application.get(bundle) end
   local mods, key = self.chromeShortcut[1], self.chromeShortcut[2]
   local ok, err = pcall(hs.eventtap.keyStroke, mods, key, 0, app)
   if not ok then self:reportFailure(string.format("send the shortcut to %s", browser.app), err) end
@@ -297,7 +318,9 @@ function obj:updateMenubar()
   if not self.menubarItem then return end
   -- Styled for the size only. Leaving the colour out is what keeps AppKit's own menubar label colour, and with it light and dark appearance for free
   self.menubarItem:setTitle(hs.styledtext.new(self.menubarTitle, { font = self.menubarFont }))
-  local browser, bundle = self:resolveBrowser()
+  -- The watcher's record: just after an app switch the focused window is still the outgoing app's
+  local bundle = self.frontBundle
+  local browser = BROWSERS[bundle]
   if not browser then
     self.menubarItem:setTooltip("No supported browser in front")
   elseif self.jsBlocked[bundle] then
@@ -486,7 +509,7 @@ end
 --- Returns:
 ---  * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys
 ---
---- `browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers that have refused to run JavaScript from an Apple Event since the Spoon last started.
+--- `browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event.
 function obj:status()
   local browser = self:resolveBrowser()
   local blocked = {}

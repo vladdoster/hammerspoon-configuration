@@ -122,7 +122,7 @@
       {
         "def": "PictureInPicture:status() -> table",
         "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys\n\n`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers that have refused to run JavaScript from an Apple Event since the Spoon last started.",
+        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys\n\n`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event.",
         "name": "status",
         "notes": [],
         "parameters": [
@@ -132,7 +132,7 @@
         "returns": [
           " * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys",
           "",
-          "`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers that have refused to run JavaScript from an Apple Event since the Spoon last started."
+          "`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event."
         ],
         "signature": "PictureInPicture:status() -> table",
         "stripped_doc": [
@@ -221,7 +221,7 @@
       {
         "def": "PictureInPicture.chromeShortcut",
         "desc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.",
-        "doc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.\n\nThis is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.\nThe default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.\nNothing verifies the extension is installed, because nothing outside Chrome can: a missing extension makes this a silent no-op.",
+        "doc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.\n\nThis is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.\nThe default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.\nNothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field.",
         "name": "chromeShortcut",
         "notes": [],
         "parameters": [],
@@ -232,7 +232,7 @@
           "",
           "This is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.",
           "The default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.",
-          "Nothing verifies the extension is installed, because nothing outside Chrome can: a missing extension makes this a silent no-op."
+          "Nothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field."
         ],
         "type": "Variable"
       }
@@ -257,7 +257,7 @@
       {
         "def": "PictureInPicture.chromeShortcut",
         "desc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.",
-        "doc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.\n\nThis is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.\nThe default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.\nNothing verifies the extension is installed, because nothing outside Chrome can: a missing extension makes this a silent no-op.",
+        "doc": "The Chrome shortcut to forward, as `{ modifiers, key }`. Defaults to `{ { \"alt\" }, \"p\" }`.\n\nThis is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.\nThe default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.\nNothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field.",
         "name": "chromeShortcut",
         "notes": [],
         "parameters": [],
@@ -268,7 +268,7 @@
           "",
           "This is Chrome's whole Picture in Picture story: the browser will not let an outside caller enter it, but it will act on its own shortcut, and invoking an extension action is a user gesture as far as the page is concerned.",
           "The default matches the suggested key of Google's Picture-in-Picture extension. Change it here to whatever `chrome://extensions/shortcuts` says, since the two have to agree and only Chrome knows the truth.",
-          "Nothing verifies the extension is installed, because nothing outside Chrome can: a missing extension makes this a silent no-op."
+          "Nothing verifies the extension is installed, because nothing outside Chrome can. If it is missing, the page gets the shortcut instead, so `⌥P` types `π` into a focused text field."
         ],
         "type": "Variable"
       },
@@ -401,7 +401,7 @@
       {
         "def": "PictureInPicture:status() -> table",
         "desc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.",
-        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys\n\n`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers that have refused to run JavaScript from an Apple Event since the Spoon last started.",
+        "doc": "Returns the Spoon's current state, for poking at from the Hammerspoon Console.\n\nParameters:\n * None\n\nReturns:\n * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys\n\n`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event.",
         "name": "status",
         "notes": [],
         "parameters": [
@@ -411,7 +411,7 @@
         "returns": [
           " * A table with `running`, `menubar`, `frontBundle`, `browser`, `chromeShortcut` and `blocked` keys",
           "",
-          "`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers that have refused to run JavaScript from an Apple Event since the Spoon last started."
+          "`browser` is nil whenever the front application is neither Safari nor Google Chrome, which is exactly when `PictureInPicture:toggle()` declines to do anything. `blocked` lists the browsers whose last answer was a refusal to run JavaScript from an Apple Event."
         ],
         "signature": "PictureInPicture:status() -> table",
         "stripped_doc": [
