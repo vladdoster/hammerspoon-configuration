@@ -54,7 +54,11 @@ use("DeminimizeWindow", { hotkeys = { restore = { hyper, "M" } } })
 use("FocusBorder")
 use("PictureInPicture", { hotkeys = { toggle = { hyper, "P" } } })
 use("PinnedWindows", { hotkeys = { togglePin = { { "cmd", "alt", "shift" }, "P" } } })
-use("SummonWindow", { hotkeys = { summon = { { "cmd", "alt", "shift" }, "S" } } })
+-- On macOS 27.4 the drag flips through Spaces and leaves the window behind
+use("SummonWindow", {
+  config = { dragFallback = false },
+  hotkeys = { summon = { { "cmd", "alt", "shift" }, "S" } },
+})
 use("VolumeControl", { hotkeys = { down = { hyper, "Down" }, up = { hyper, "Up" } } })
 use("Yabai", { config = { confirmWhenWindows = false }, hotkeys = { modal = { hyper, "Y" } } })
 
