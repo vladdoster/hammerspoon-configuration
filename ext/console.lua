@@ -37,23 +37,19 @@ local function styledLine(runs)
   return line
 end
 
--- printStyledtext skips the Console length limit, so apply the limit here
-local function write(line)
+-- printStyledtext skips the Console length limit, so apply the limit here. Lengths come from plain strings, because # on styled text indexes every character, which stalls a full Console
+local function write(line, length)
   hs.console.printStyledtext(line)
   local max = hs.console.maxOutputHistory()
-  appended = appended + #line
+  appended = appended + length
   if max > 0 and appended > max / 10 then
     appended = 0
-    local text = hs.console.getConsole(true)
-    if #text > max then hs.console.setConsole(text:sub(#text - max + 1)) end
-  end
-end
-
-local function flush()
-  local lines = queue
-  queue = {}
-  for _, entry in ipairs(lines) do
-    write(entry.line)
+    local text = hs.console.getConsole()
+    if #text > max then
+      -- Cut at a line end: half an emoji at the top makes the plain text come back empty
+      local cut = text:find("\n", #text - max, true) or #text - max
+      hs.console.setConsole(hs.console.getConsole(true):sub(cut + 1))
+    end
   end
 end
 
@@ -65,6 +61,18 @@ local function unhook(err)
   end
   queue = {}
   hooks.sink("console: styled output is off: " .. tostring(err) .. "\n")
+end
+
+local function flush()
+  writing = true
+  local ok, err = pcall(function()
+    while queue[1] do
+      write(queue[1].line, #queue[1].text)
+      table.remove(queue, 1)
+    end
+  end)
+  writing = false
+  if not ok then unhook(err) end
 end
 
 -- Replaces hs._logmessage, which buffers text until the next 0.2 s Console tick
@@ -83,14 +91,14 @@ local function sink(str)
     local line = styledLine(runs)
     if mode == "queue" then
       queue[#queue + 1] = { line = line, text = str }
-      settle:start()
     else
-      write(line)
+      write(line, #str)
     end
   end)
   writing = false
   if not ok then
-    hooks.sink(str)
+    -- Queued, so unhook() prints it after the lines that came before it
+    queue[#queue + 1] = { text = str }
     unhook(err)
   end
 end
@@ -167,7 +175,8 @@ end
 
 M.setup = function()
   hs.console.darkMode(true)
-  hs.console.consoleFont(M.font)
+  -- A missing font would switch the Console to a proportional one
+  if hs.styledtext.validFont(M.font.name) then hs.console.consoleFont(M.font) end
   hs.console.windowBackgroundColor({ white = 0.1 })
   hs.console.outputBackgroundColor({ white = 0.1 })
   hs.console.inputBackgroundColor({ white = 0.15 })
