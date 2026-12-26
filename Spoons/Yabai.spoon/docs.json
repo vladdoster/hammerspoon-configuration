@@ -202,10 +202,10 @@
       {
         "def": "Yabai:focusWindowById(winId) -> self",
         "desc": "Focuses one window and switches to the Space it is on.",
-        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it.",
+        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which switches to the Space of the window.",
         "name": "focusWindowById",
         "notes": [
-          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it."
+          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which switches to the Space of the window."
         ],
         "parameters": [
           " * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`",
@@ -1402,10 +1402,10 @@
       {
         "def": "Yabai:focusWindowById(winId) -> self",
         "desc": "Focuses one window and switches to the Space it is on.",
-        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it.",
+        "doc": "Focuses one window and switches to the Space it is on.\n\nParameters:\n * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`\n\nReturns:\n * The Yabai object\n\nNotes:\n * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which switches to the Space of the window.",
         "name": "focusWindowById",
         "notes": [
-          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which finds a window on another Space only if the last `Yabai:listWindows()` call listed it."
+          " * Needs no scripting addition. Without yabai, it uses `hs.window:focus()`, which switches to the Space of the window."
         ],
         "parameters": [
           " * winId - The window id, as reported by `Yabai:listWindows()` or `hs.window:id()`",
