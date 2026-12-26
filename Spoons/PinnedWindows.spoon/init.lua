@@ -113,6 +113,8 @@ obj.menubarItem = nil
 obj.focusFilter = nil
 obj.pollTimer = nil
 obj.raiseTimer = nil
+obj.keyTimer = nil
+obj.keyQueue = {} -- waiting withKeyWindow() calls
 obj.appWatcher = nil
 obj.spaceWatcher = nil
 obj.screenWatcher = nil
@@ -552,23 +554,43 @@ end
 -- Menu state and window commands belong to the key window of the active app, so fn(app) runs once the window is that; the focus then goes back
 -- The app is made active before its menu is first read: AppKit disables window commands in a background app and keeps that answer for a second
 function obj:withKeyWindow(win, fn)
-  local app = win:application()
-  if not app then return end
-  if app:isFrontmost() then
-    win:becomeMain()
-    return fn(app)
-  end
-  local previous = hs.window.focusedWindow()
-  win:focus()
-  -- Held by its own callback: a timer that nothing references can be collected before it fires
-  local wait
-  wait = hs.timer.doAfter(0.15, function()
-    fn(app)
-    wait = hs.timer.doAfter(0.15, function()
-      wait = nil
-      if previous then pcall(previous.focus, previous) end
+  local queue = self.keyQueue
+  queue[#queue + 1] = { win = win, fn = fn }
+  -- One at a time: overlapping runs would each click while the other's app is in front
+  if #queue > 1 then return end
+
+  local previous, moved = hs.window.focusedWindow(), false
+  local function step()
+    local job = queue[1]
+    if not job then
+      if moved and previous then pcall(previous.focus, previous) end
+      return
+    end
+
+    local app = job.win:application()
+    local function act()
+      local ok, err = pcall(job.fn, app)
+      if not ok then self.logger.ef("menu action failed: %s", tostring(err)) end
+    end
+    local function advance()
+      table.remove(queue, 1)
+      step()
+    end
+
+    if not app then return advance() end
+    if app:isFrontmost() then
+      job.win:becomeMain()
+      act()
+      return advance()
+    end
+    moved = true
+    job.win:focus()
+    self.keyTimer = hs.timer.doAfter(0.15, function()
+      act()
+      self.keyTimer = hs.timer.doAfter(0.15, advance)
     end)
-  end)
+  end
+  step()
 end
 
 function obj:enableNativeFloat(entry)
